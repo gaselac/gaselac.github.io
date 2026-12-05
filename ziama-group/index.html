@@ -96,6 +96,7 @@ textarea{resize:vertical; min-height:64px}
   <button data-view="marketing">📣 مديرية التسويق</button>
   <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
   <button data-view="invoices">🧾 الفواتير</button>
+  <button data-view="stock">📦 المخزون</button>
   <button data-view="contracts">📄 العقود</button>
   <button data-view="clients">🏢 المؤسسات</button>
   <button data-view="teams">👷 الفرق</button>
@@ -171,6 +172,7 @@ function mergeRealCases(){
   if(changed) saveDB();
 }
 mergeRealCases();
+mergeStock();
 function loadDB(){
   try{ const d = JSON.parse(localStorage.getItem(DB_KEY)); if(d && d.interventions) return d; }catch(e){}
   return seedDB();
@@ -211,8 +213,38 @@ function seedDB(){
       {section:"FOUR", code:"", designation:"Connecteur", unit:"UN", price:250.00, qty:1}
     ],
     meo_ht:13456.52, four_ht:250.00, four_markup:287.50, total_ht:13744.02, tva_rate:19, total_tva:2611.36, total_ttc:16355.38, status:"صادرة" }],
-  seq:{client:2, team:1, contract:2, interv:2, invoice:2} };
+  stock:[
+    {id:1, name:"Cable", unit:"UN", qty:0, min:0, price:0},
+    {id:2, name:"Connecteur", unit:"UN", qty:0, min:0, price:0},
+    {id:3, name:"Pince dengrage", unit:"UN", qty:0, min:0, price:0}],
+  stock_moves:[],
+  seq:{client:2, team:1, contract:2, interv:2, invoice:2, stock:4, move:1} };
 }
+function mergeStock(){
+  if(!DB.stock){ DB.stock = [ {id:1, name:"Cable", unit:"UN", qty:0, min:0, price:0}, {id:2, name:"Connecteur", unit:"UN", qty:0, min:0, price:0}, {id:3, name:"Pince dengrage", unit:"UN", qty:0, min:0, price:0} ]; }
+  if(!DB.stock_moves) DB.stock_moves = [];
+  if(!DB.seq.stock) DB.seq.stock = Math.max(0, ...DB.stock.map(x=>x.id||0)) + 1;
+  if(!DB.seq.move) DB.seq.move = Math.max(0, ...DB.stock_moves.map(x=>x.id||0)) + 1;
+}
+function stockItemByName(name){
+  const n = String(name||"").trim().toLowerCase();
+  return DB.stock.find(s => String(s.name).trim().toLowerCase() === n);
+}
+function stockMove(item, type, qty, interv, note){
+  DB.stock_moves.push({ id: uid("move"), stock_id: item.id, name: item.name, type, qty, interv_id: interv? interv.id : null, ref: interv? interv.ref : "", team_id: interv? interv.team_id : null, date: today(), note: note || "" });
+}
+function deductStock(iv){
+  if(iv.stock_done) return;
+  mergeStock();
+  (iv.lines||[]).filter(l => (l.section||"MEO") === "FOUR" && (+l.qty_done) > 0).forEach(l => {
+    let item = stockItemByName(l.designation);
+    if(!item){ item = { id: uid("stock"), name: l.designation, unit: l.unit || "UN", qty: 0, min: 0, price: +l.price || 0 }; DB.stock.push(item); }
+    item.qty = Math.round(((+item.qty||0) - (+l.qty_done)) * 1000) / 1000;
+    stockMove(item, "out", +l.qty_done, iv, "خصم تلقائي — إتمام الأتاشمو");
+  });
+  iv.stock_done = true;
+}
+function manualDeduct(ivid){ const iv = byId(DB.interventions, ivid); deductStock(iv); saveDB(); render(); }
 function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
 function uid(kind){ return DB.seq[kind]++; }
 function fmt(n){ return (Math.round((+n||0)*100)/100).toLocaleString("fr-DZ"); }
@@ -272,6 +304,7 @@ function render(){
   else if(VIEW==="marketing") app.innerHTML = vMarketing();
   else if(VIEW==="controller") app.innerHTML = vController();
   else if(VIEW==="invoices") app.innerHTML = vInvoices();
+  else if(VIEW==="stock") app.innerHTML = vStock();
   else if(VIEW==="contracts") app.innerHTML = vContracts();
   else if(VIEW==="clients") app.innerHTML = vClients();
   else if(VIEW==="teams") app.innerHTML = vTeams();
@@ -309,6 +342,7 @@ function vDashboard(){
     <p class="mut">كل شغل يبان بمرحلته بالأيقونات: 🆕 جديدة › 📤 للفرقة › 🛠 قيد الإنجاز › 📋 بطاقة عملية › ✍️ عند المراقب للإمضاء › ✅ متحقق منها (تستنى الفوترة) › 🧾 مفوترة. الأيقونة المُسطّرة هي المرحلة الحالية، وتاريخ الإرسال للمراقب يتسجل وحده نهار تتبعث الأتاشمو. تحت كل مرحلة تلقى أزرار الوثائق: 🗂 البطاقة · 📋 الأتاشمو · 🧾 الفاتورة — اضغط على أي وحدة تفتح وثيقتها للطباعة.</p>
     ${iv.length? `<table><tr><th>المرجع</th><th>الشغل</th><th>المؤسسة</th><th>الحالة والمرحلة</th><th>تاريخ الإرسال للمراقب</th><th>قيمة الأتاشمو</th></tr>${recent}</table>` : `<div class="empty">لا توجد تدخلات بعد — ابدأ من تبويب «التدخلات».</div>`}
   </div>
+  ${(DB.stock||[]).filter(s => s.qty <= (s.min||0)).length? `<div class="card" style="border:2px solid #c0392b"><h2>⚠️ تنبيه المخزون</h2><p>${(DB.stock||[]).filter(s => s.qty <= (s.min||0)).map(s => `<b>${esc(s.name)}</b>: ${fmt(s.qty)} ${esc(s.unit||"")}`).join(" · ")}</p><button class="btn sm" onclick="VIEW='stock'; render()">📦 فتح المخزون</button></div>` : ""}
   <div class="card"><h2>سير العمل</h2>
     <p class="mut">تدخل جديد ← أتاشمو بالأسعار الوحدوية للعقد ← إرسال للفرقة عبر واتساب ← إنجاز وبطاقة عملية ← تحقق المراقب ← فاتورة مطابقة للأتاشمو المتحقق منه.</p>
   </div>`;
@@ -493,6 +527,8 @@ function vIntervDetail(iv){
   actions += `<button class="btn ghost" onclick="printFiche(${iv.id})">🗂 طباعة بطاقة التدخل</button>`;
   actions += `<button class="btn ghost" onclick="printAttachement(${iv.id})">📋 طباعة الأتاشمو</button>`;
   if(iv.invoice_id) actions += `<button class="btn ghost" onclick="VIEW='invoices'; render()">عرض الفاتورة</button>`;
+  if(iv.stock_done) actions += `<span class="mut">📦 المواد خُصمت من المخزون ✓</span>`;
+  else if((iv.lines||[]).some(l => (l.section||"MEO")==="FOUR" && (+l.qty_done)>0)) actions += `<button class="btn ghost" onclick="manualDeduct(${iv.id})">📦 اخصم المواد من المخزون</button>`;
   const wc = iv.workcard || {};
   return `<div class="card" id="ivDetail"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
     <div class="kv mb">
@@ -568,7 +604,7 @@ function ctrlDecision(ivid, ok){
   const iv = byId(DB.interventions, ivid);
   iv.controller = { decision: ok? "ok":"return", by: document.getElementById("ctrl_by_"+ivid).value,
     note: document.getElementById("ctrl_note_"+ivid).value, date: today() };
-  iv.status = ok? "validated" : "returned"; if(ok) iv.validated_at = today(); saveDB(); render();
+  iv.status = ok? "validated" : "returned"; if(ok){ iv.validated_at = today(); deductStock(iv); } saveDB(); render();
 }
 
 /* ============ Invoices ============ */
@@ -584,7 +620,7 @@ function makeInvoice(ivid){
     intervention_id: iv.id, client_id: iv.client_id, date: today(), lines,
     meo_ht: meo, four_ht: four, four_markup: Math.round(four*1.15*100)/100,
     total_ht: ht, tva_rate: 19, total_tva: tva, total_ttc: ht+tva, status:"صادرة" });
-  iv.invoice_id = id; iv.status = "invoiced"; saveDB(); VIEW="invoices"; render();
+  iv.invoice_id = id; iv.status = "invoiced"; deductStock(iv); saveDB(); VIEW="invoices"; render();
 }
 function vInvoices(){
   const rows = [...DB.invoices].reverse().map(f=>{ const iv=byId(DB.interventions, f.intervention_id);
@@ -593,6 +629,54 @@ function vInvoices(){
     <td><button class="btn sm" onclick="printInvoice(${f.id})">🖨 طباعة</button></td></tr>`;}).join("");
   return `<div class="card"><h2>الفواتير المطابقة (${DB.invoices.length})</h2>
   ${DB.invoices.length? `<table><tr><th>الرقم</th><th>التاريخ</th><th>المؤسسة</th><th>التدخل</th><th>HT</th><th>TVA 19%</th><th>TTC (دج)</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فواتير بعد — تُنشأ من تدخل «متحقق منه».</div>`}</div>`;
+}
+
+/* ============ Stock ============ */
+function vStock(){
+  mergeStock();
+  const rows = DB.stock.map(s => {
+    const st = s.qty <= 0 ? '<span class="badge b-returned">نفد / ناقص</span>' : (s.min > 0 && s.qty <= s.min ? '<span class="badge b-controller">منخفض</span>' : '<span class="badge b-validated">متوفر</span>');
+    const last = [...DB.stock_moves].reverse().find(m => m.stock_id === s.id);
+    return `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.unit||"")}</td><td style="white-space:nowrap;font-weight:800;${s.qty<0? "color:#c0392b" : ""}">${fmt(s.qty)}</td><td>${st}</td><td>${s.min? fmt(s.min) : "—"}</td><td class="mut">${last? esc(last.date) + " — " + (last.type==="in"? "دخول +" : last.type==="out"? "خروج −" : "تعديل ") + fmt(last.qty) : "—"}</td>
+    <td style="white-space:nowrap"><button class="btn sm ok" onclick="stockIn(${s.id})">+ دخول</button> <button class="btn sm" onclick="stockAdjust(${s.id})">± تعديل</button> <button class="btn sm bad" onclick="stockDelete(${s.id})">حذف</button></td></tr>`; }).join("");
+  const moves = [...DB.stock_moves].slice(-30).reverse().map(m => `<tr><td style="white-space:nowrap">${esc(m.date)}</td><td><b>${esc(m.name)}</b></td><td>${m.type==="in"? "🟢 دخول" : m.type==="out"? "🔴 خروج" : "🟡 تعديل"}</td><td style="white-space:nowrap;font-weight:700">${m.type==="out"? "−" : "+"}${fmt(m.qty)}</td><td>${m.ref? esc(m.ref) + (m.team_id? " — " + esc(teamName(m.team_id)) : "") : "—"}</td><td class="mut">${esc(m.note||"")}</td></tr>`).join("");
+  return `<div class="card"><h2>📦 المخزون — المواد وقطع الغيار</h2>
+  <p class="mut">الدخول يتسجل يدويًا (شراء/توريد)، والخروج يتنقص <b>أوتوماتيكيًا</b> من مواد «التوريدات FOUR» نهار يكمل الأتاشمو (تحقق المراقب أو إنشاء الفاتورة). المخزون مشترك بين كامل فرق التدخل.</p>
+  <div class="flex">
+    <input id="st_name" placeholder="مادة جديدة — مثال: Cable" style="flex:2">
+    <input id="st_unit" placeholder="الوحدة" style="flex:1">
+    <input id="st_qty" type="number" step="any" placeholder="الكمية" style="flex:1">
+    <input id="st_min" type="number" step="any" placeholder="حد التنبيه" style="flex:1">
+    <button class="btn ok" onclick="stockAdd()">+ إضافة مادة</button>
+  </div></div>
+  <div class="card"><h2>المواد (${DB.stock.length})</h2>
+  ${DB.stock.length? `<table><tr><th>المادة</th><th>الوحدة</th><th>الكمية الحالية</th><th>الحالة</th><th>حد التنبيه</th><th>آخر حركة</th><th></th></tr>${rows}</table>` : `<div class="empty">المخزون فارغ — زيد أول مادة.</div>`}</div>
+  <div class="card"><h2>🧾 حركات المخزون (آخر 30)</h2>
+  ${DB.stock_moves.length? `<table><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>الكمية</th><th>التدخل / الفرقة</th><th>ملاحظة</th></tr>${moves}</table>` : `<div class="empty">لا توجد حركات بعد.</div>`}</div>`;
+}
+function stockAdd(){
+  const name = document.getElementById("st_name").value.trim(); if(!name) return;
+  const item = { id: uid("stock"), name, unit: document.getElementById("st_unit").value.trim() || "UN", qty: +document.getElementById("st_qty").value || 0, min: +document.getElementById("st_min").value || 0, price: 0 };
+  DB.stock.push(item);
+  if(item.qty) stockMove(item, "in", item.qty, null, "رصيد أولي");
+  saveDB(); render();
+}
+function stockIn(id){
+  const item = byId(DB.stock, id); const q = prompt("كمية الدخول لـ " + item.name + " (" + (item.unit||"") + "):", "");
+  if(q === null || q === "" || isNaN(+q)) return;
+  const note = prompt("ملاحظة (مورّد / مرجع الشراء):", "") || "";
+  item.qty = Math.round(((+item.qty||0) + (+q)) * 1000) / 1000;
+  stockMove(item, "in", Math.abs(+q), null, note); saveDB(); render();
+}
+function stockAdjust(id){
+  const item = byId(DB.stock, id); const q = prompt("تصحيح كمية " + item.name + " — زيد أو نقص (مثال: 5 أو -3):", "");
+  if(q === null || q === "" || isNaN(+q)) return;
+  item.qty = Math.round(((+item.qty||0) + (+q)) * 1000) / 1000;
+  stockMove(item, "adj", Math.abs(+q), null, "تعديل يدوي"); saveDB(); render();
+}
+function stockDelete(id){
+  if(!confirm("حذف هذه المادة من المخزون؟")) return;
+  DB.stock = DB.stock.filter(s => s.id !== +id); saveDB(); render();
 }
 
 /* ============ Print documents ============ */
@@ -694,7 +778,7 @@ function printInvoice(fid){
   <p>Facture conforme à l'attachement vérifié par le contrôleur le ${esc(iv && iv.controller? iv.controller.date : "")}.</p></div>`);
 }
 
-function printInvoiceOfInterv(ivid){ const f = DB.invoices.find(x => x.interv_id === ivid); if(f) printInvoice(f.id); else openInterv(ivid); }
+function printInvoiceOfInterv(ivid){ const f = DB.invoices.find(x => x.intervention_id === ivid); if(f) printInvoice(f.id); else openInterv(ivid); }
 function openInterv(id){ if(OPEN_IV === id){ OPEN_IV = null; render(); setTimeout(()=>{ const el = document.getElementById("ivRow" + id); if(el) el.scrollIntoView({behavior:"smooth", block:"center"}); }, 60); return; } OPEN_IV = id; render(); setTimeout(()=>{ const el = document.getElementById("ivDetail"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); }, 60); }
 /* ============ Cartes d'intervention (بطاقات التدخل) ============ */
 function vCards(){
