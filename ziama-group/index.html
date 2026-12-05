@@ -238,6 +238,25 @@ function mergeDirections(){
   DIR_SEED.forEach(s => { if(!DB.directions.some(d => d.name_fr === s.name_fr)) DB.directions.push({ id: uid("dir"), name_ar: s.name_ar, name_fr: s.name_fr, agencies: s.agencies.map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })) }); });
 }
 mergeDirections();
+function mergeGazCase(){
+  if(DB.interventions.some(iv => iv.att_no === "11/2026")) return;
+  const gc = DB.contracts.find(x => x.ref === "05/Gaz/2026"); if(!gc) return;
+  const nid = DB.interventions.reduce((m,x)=>Math.max(m, +x.id||0), 0) + 1;
+  DB.interventions.push({ id: nid, ref: "INT-" + String(nid).padStart(4,"0"), contract_id: gc.id, client_id: 1, team_id: null,
+    title: "Travaux de démolition et reconstruction à chambre à vanne avec changement de la vanne AC50 par la vanne pe63 cité 1er novembre oued romane",
+    site: "Oued Romane, Draria", date_asked: "2026-10-11",
+    caller_name:"", caller_phone:"", caller_type:"سونلغاز التوزيع — مديرية جسر قسنطينة", direction_id:"", agency_name:"",
+    service_type:"Gaz", ticket:"", os_no:"12", os_date:"2026-11-25", district:"DRARIA", att_no:"11/2026",
+    status:"validated", intervenant_name:"hdjeidj",
+    lines:[
+      {section:"MEO", code:"810", designation:"Maçonnerie en béton armé y compris pose du regard de visite", unit:"UN", price:119560.09, qty_planned:1, qty_done:1},
+      {section:"MEO", code:"1701", designation:"Enlèvement et transport des terres excédentaires", unit:"M3", price:1037.98, qty_planned:3.5, qty_done:3.5},
+      {section:"MEO", code:"", designation:"Intervention dans les deux heures qui suivent l'appel ou la demande urgente", unit:"UN", price:11343.6, qty_planned:1, qty_done:1}
+    ],
+    workcard:{ date_end:"2026-10-11" }, controller:{decision:"ok", by:"District Gaz — Draria", note:"", date:"2026-10-11"}, invoice_id:null });
+  saveDB();
+}
+mergeGazCase();
 function mergeStock(){
   if(!DB.stock){ DB.stock = [ {id:1, name:"Cable", unit:"UN", qty:0, min:0, price:0}, {id:2, name:"Connecteur", unit:"UN", qty:0, min:0, price:0}, {id:3, name:"Pince dengrage", unit:"UN", qty:0, min:0, price:0} ]; }
   if(!DB.stock_moves) DB.stock_moves = [];
@@ -510,6 +529,9 @@ function vInterventions(){
     <div><label>تاريخ الطلب</label><input name="date_asked" type="date" value="${today()}"></div>
     <div><label>رقم التذكرة (Ticket)</label><input name="ticket" placeholder="2864842"></div>
     <div><label>أمر الخدمة (Ordre de service N°)</label><input name="os_no"></div>
+    <div><label>تاريخ الأمر (Date commande)</label><input type="date" name="os_date"></div>
+    <div><label>الديستريكت (District — للغاز)</label><input name="district" placeholder="DRARIA"></div>
+    <div><label>رقم الأتاشمو (Attachement N°)</label><input name="att_no" placeholder="11/2026"></div>
   </div><button class="btn">+ فتح التدخل</button></form>
   ${DB.contracts.length? "" : '<p class="mut mt">يلزم عقد أولاً (تبويب «العقود») — بنود الأتاشمو تُنسخ من أسعار العقد.</p>'}</div>
   <div class="card"><h2>التدخلات (${DB.interventions.length})</h2>
@@ -549,7 +571,7 @@ function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const
     team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
     caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:callerTypeOf(f), direction_id:f.get("caller_dir")||"", agency_name:f.get("caller_agency")||"",
     service_type:f.get("service_type")||"",
-    ticket:f.get("ticket")||"", os_no:f.get("os_no")||"",
+    ticket:f.get("ticket")||"", os_no:f.get("os_no")||"", os_date:f.get("os_date")||"", district:f.get("district")||"", att_no:f.get("att_no")||"",
     status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
     workcard:null, controller:null, invoice_id:null });
   OPEN_IV = id; saveDB(); render(); }
@@ -762,14 +784,54 @@ function attachementRows(iv){
   return iv.lines.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td>
   <td>${fmt(l.price)}</td><td>${fmtQ(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
 }
+function printAttachementGaz(iv, c, cl, co){
+  const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
+  const ht = Math.round((meo + four*1.15)*100)/100, tva = Math.round(ht*0.19*100)/100;
+  const dfr = s => { const m = String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/); return m? m[3]+"/"+m[2]+"/"+m[1] : (s||""); };
+  const dirObj = DB.directions.find(d=>String(d.id)===String(iv.direction_id));
+  const dirName = dirObj? dirObj.name_fr.replace(/^Direction de Distribution\s+/,"De ") : (cl.name||"");
+  const rowOf = l=>`<tr><td>${esc(l.code||"")}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmtQ(l.qty_done)}</td><td>${fmt(l.price)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`;
+  const meoRows = iv.lines.filter(l=>(l.section||"MEO")==="MEO").map(rowOf).join("");
+  const fourRows = iv.lines.filter(l=>(l.section||"MEO")==="FOUR").map(rowOf).join("");
+  printDoc(`<div dir="ltr">
+  <div style="text-align:center; border-bottom:3px solid #00539B; padding-bottom:8px; margin-bottom:10px; color:#00539B">
+    <div style="font-size:17px"><b>الشركة الجزائرية للكهرباء والغاز – التوزيع</b></div>
+    <div style="font-size:14px"><b>Société Algérienne de l'Électricité et du Gaz - Distribution</b></div>
+    <div style="color:#16283c">${esc(cl.region||"Région d'Alger")} — ${esc(cl.name||"")}</div>
+  </div>
+  <div style="text-align:center; margin:10px 0"><div style="font-size:16px"><b><u>ANNEXE 3</u></b></div><div style="font-size:18px"><b>ATTACHEMENT</b></div></div>
+  <div style="font-size:14px; line-height:1.9">
+    <div>Direction de Distribution : <b>${esc(dirName)}</b></div>
+    <div>District : <b>${esc(iv.district||"—")}</b></div>
+    <div><b>ATTACHEMENT N°&nbsp;&nbsp;${esc(iv.att_no||"............")}</b></div>
+    <div>Marché à commandes N° : du N° <b>${esc(c? c.ref:"—")}</b>&nbsp;&nbsp;du <b>${dfr(c? c.start:"")}</b></div>
+    <div>Commande N° : <b>${esc(iv.os_no||"—")}</b>&nbsp;&nbsp;du <b>${dfr(iv.os_date||"")}</b></div>
+    <div>Affaire : <b>${esc(iv.title)}</b></div>
+    <div>Date : <b>${dfr((iv.workcard||{}).date_end || iv.date_asked)}</b></div>
+  </div>
+  <table style="margin-top:12px"><tr><th>Numéro d'article</th><th>Désignation</th><th>UN</th><th>QTE</th><th>Prix unitaire</th><th>TOTAL</th></tr>
+  <tr><td></td><td><b>A- Mise en œuvre :</b></td><td></td><td></td><td></td><td></td></tr>
+  ${meoRows}
+  <tr><td colspan="5" style="text-align:right"><i>Total s1 :</i></td><td><b>${fmt(meo)}</b></td></tr>
+  ${fourRows? `<tr><td></td><td><b>B- Fourniture :</b></td><td></td><td></td><td></td><td></td></tr>${fourRows}<tr><td colspan="5" style="text-align:right"><i>Total s2 (+15%) :</i></td><td><b>${fmt(Math.round(four*1.15*100)/100)}</b></td></tr>` : ""}
+  <tr><td colspan="5"><b>Total HT</b></td><td><b>${fmt(ht)}</b></td></tr>
+  <tr><td colspan="5">TVA (19%)</td><td>${fmt(tva)}</td></tr>
+  <tr><td colspan="5"><b>TTC</b></td><td><b>${fmt(Math.round((ht+tva)*100)/100)}</b></td></tr></table>
+  <table style="margin-top:34px"><tr>
+    <td style="border:none; width:33%"><b><u>DISTRICT GAZ</u></b><br><br>Nom :<br>Fonction :<br><br>Signature :</td>
+    <td style="border:none; width:33%"><b><u>Responsable d'intervention</u></b><br><br>Nom : ${esc(iv.intervenant_name||"")}<br><br><br>Signature :</td>
+    <td style="border:none; width:33%"><b><u>Entreprise</u></b><br><br>Nom : <b>${esc(co.name||"")}</b><br><br><br>Signature :</td>
+  </tr></table></div>`);
+}
 function printAttachement(ivid){
   const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); const co = DB.company || {};
+  if(c && /gaz/i.test((c.ref||"") + " " + (c.title||""))){ printAttachementGaz(iv, c, byId(DB.clients, iv.client_id) || {}, co); return; }
   const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
   const ht = Math.round((meo + four*1.15)*100)/100, tva = Math.round(ht*0.19*100)/100;
   const secTable = (section, label)=>{
     const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
     if(!ls.length) return "";
-    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmtQ(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
     return `<p style="color:#00539B; font-size:15px; margin:14px 0 6px"><b>${label}</b></p><table><tr><th style="background:#00539B; color:#fff; border-color:#00539B">Article</th><th style="background:#00539B; color:#fff; border-color:#00539B">Description</th><th style="background:#00539B; color:#fff; border-color:#00539B">UN</th><th style="background:#00539B; color:#fff; border-color:#00539B">P.UN</th><th style="background:#00539B; color:#fff; border-color:#00539B">Qtité</th><th style="background:#00539B; color:#fff; border-color:#00539B">Montant</th></tr>${rows}
     <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
   };
