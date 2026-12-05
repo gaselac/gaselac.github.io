@@ -1,7 +1,11 @@
-const CACHE = "gaselac-v1";
-const ASSETS = ["./", "./index.html", "./logo.png", "./logo-256.png", "./logo-192.png", "./logo-512.png", "./manifest.json"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(clients.claim()); });
-self.addEventListener("fetch", e => {
-  e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
+// Self-destruct service worker: replaces the old root app SW after the app moved to /ziama-group/
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", e => {
+  e.waitUntil(
+    caches.keys()
+      .then(ks => Promise.all(ks.map(k => caches.delete(k))))
+      .then(() => self.registration.unregister())
+      .then(() => self.clients.matchAll())
+      .then(cs => cs.forEach(c => c.navigate(c.url)))
+  );
 });
