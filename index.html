@@ -557,9 +557,9 @@ function printAttachement(ivid){
   const secTable = (section, label)=>{
     const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
     if(!ls.length) return "";
-    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td style="min-width:55px"></td><td style="min-width:75px"></td></tr>`).join("");
     return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
-    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td></td></tr></table>`;
   };
   printDoc(`<div dir="ltr">
   <div class="doc-head"><img src="logo-256.png"><div>
@@ -645,9 +645,9 @@ function printFiche(ivid){
   const secTable = (section, label)=>{
     const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
     if(!ls.length) return "";
-    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td style="min-width:55px"></td><td style="min-width:75px"></td></tr>`).join("");
     return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
-    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td></td></tr></table>`;
   };
   printDoc(`<div dir="ltr">
   <div class="doc-head"><img src="logo-256.png"><div>
@@ -675,7 +675,7 @@ function printFiche(ivid){
   <p><b>Matériel / fournitures utilisés:</b></p><p>${esc(w.materials||"")}</p>
   ${secTable("MEO","A- Mise en œuvre")}
   ${secTable("FOUR","B- Fourniture")}
-  <p style="text-align:right"><b>Total HT de l'intervention: ${fmt(ht)} DA</b></p>
+  <p style="text-align:right"><b>Total HT de l'intervention: ........................ DA</b></p>
   <table style="margin-top:30px; border:none"><tr style="border:none">
     <td style="border:none; text-align:center"><b>L'intervenant</b><br><br>........................</td>
     <td style="border:none; text-align:center"><b>Le client</b><br><br>........................</td>
