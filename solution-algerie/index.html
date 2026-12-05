@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solution Algérie — منصة إصلاح السيارات</title>
+<style>
+:root{--navy:#20303f;--accent:#c8a24a;--bg:#f4f6f8;--card:#fff;--border:#d8dee5;--ok:#1d9e75;--mut:#68707c}
+*{box-sizing:border-box} body{margin:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:#1c2733}
+header{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:10px 16px;position:sticky;top:0;z-index:5}
+header h1{font-size:19px;margin:0} header p{margin:0;font-size:12px;opacity:.85}
+.spacer{flex:1}.hdr-btn{background:transparent;border:1px solid #ffffff55;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 0}
+nav button{border:1px solid var(--border);background:var(--card);border-radius:20px;padding:7px 14px;cursor:pointer;font-size:14px}
+nav button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+main{padding:14px 16px;max-width:1150px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.stat .n{font-size:21px;font-weight:800;color:var(--navy)} .stat .l{font-size:12.5px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13.5px} th,td{border-bottom:1px solid var(--border);padding:7px 6px;text-align:right;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+.btn{background:var(--navy);color:#fff;border:none;border-radius:8px;padding:8px 13px;cursor:pointer;font-size:13.5px}
+.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)} .btn.ok{background:var(--ok)} .btn.sm{padding:5px 9px;font-size:12.5px}
+.btn.red{background:#c0392b}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit}
+label{font-size:12.5px;color:var(--mut);display:block;margin:7px 0 3px}
+.frow{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;background:#eef2f7;color:var(--navy)}
+.badge.b-fact{background:#e3f5ec;color:#14714f}.badge.b-cours{background:#fdf3e0;color:#96660a}
+.mut{color:var(--mut);font-size:13px}.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>SOLUTION ALGÉRIE</h1><p>منصة بطاقات إصلاح وصيانة السيارات — ALO MECA</p></div>
+  <div class="spacer"></div>
+  <button class="hdr-btn" onclick="lockNow()">🚪 تسجيل الخروج</button>
+  <button class="hdr-btn" onclick="exportDB()">⬇ تصدير</button>
+  <button class="hdr-btn" onclick="document.getElementById('importFile').click()">⬆ استيراد</button>
+  <input type="file" id="importFile" accept=".json" class="hidden" onchange="importDB(event)">
+</header>
+<nav id="mainNav">
+  <button data-view="dashboard" class="on">🏠 لوحة القيادة</button>
+  <button data-view="repairs">🔧 الإصلاحات</button>
+  <button data-view="clients">🏢 الزبائن</button>
+</nav>
+<main id="app"></main>
+<div id="lockScreen" style="display:none;position:fixed;inset:0;background:#20303f;z-index:999;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:28px;width:min(92vw,360px);text-align:center">
+    <h2 style="margin:4px 0">SOLUTION ALGÉRIE</h2>
+    <p class="mut" id="lockMsg">أدخل رمز الدخول باش تفتح المنصة</p>
+    <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" style="text-align:center;font-size:17px;padding:12px" onkeydown="if(event.key==='Enter')unlockTry()">
+    <button class="btn ok" style="width:100%;margin-top:12px;padding:12px" onclick="unlockTry()">🔓 دخول</button>
+    <p class="mut" id="lockHint" style="margin-top:10px"></p>
+  </div>
+</div>
+<script>
+const DB_KEY = "alo_solution_db_v1";
+const CFG = {"seed": {"company": {"name": "EURL SOLUTION ALGERIE", "address": "N°27 Houche Meriem, Baraki, Alger — Capital: 3 000 000 DA", "rc": "16/00-1049186 B21", "nif": "002116104918696", "nis": "002116140020174", "ai": "16148714821", "rib": "001006260300000114/27 (BNA)", "tel": "0779592617 — Tél/Fax: 023908298", "email": "solutionalgerie@gmail.com"}, "clients": [{"id": 1, "name": "SONELGAZ — TOS — RTE ALGER-HARACH", "rc": "0965470B04", "nif": "000416096547023", "nis": "000416010238756", "ai": "16040902003", "phone": "", "address": ""}], "repairs": [{"id": 1, "ref": "REP-0001", "client_id": 1, "date": "2026-11-15", "marque": "MINIPELLE", "type": "4ANMAR", "immat": "", "service": "", "chauffeur": "", "tel": "", "delai": "", "km": "", "garage": "", "agent": "", "dps": "", "bc": "1361", "parts": [], "labour": 0, "status": "en_cours", "invoice_no": "361/2026"}], "seq": {"client": 2, "rep": 2}}};
+let DB = loadDB();
+let VIEW = "dashboard", OPEN_REP = null;
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => (Math.round((+n || 0) * 100) / 100).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const today = () => new Date().toISOString().slice(0, 10);
+const byId = (arr, id) => (arr || []).find(x => x.id === id);
+function loadDB(){ try { const d = JSON.parse(localStorage.getItem(DB_KEY)); if (d && d.repairs) return d; } catch(e){} return seedDB(); }
+function seedDB(){ return JSON.parse(JSON.stringify(CFG.seed)); }
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+function clientName(id){ const c = byId(DB.clients, id); return c ? c.name : "—"; }
+function repParts(rep){ return rep.parts || []; }
+function repCost(rep){ return repParts(rep).reduce((a,p) => a + (+p.prix_achat || 0) * (+p.qty || 0), 0); }
+function repSell(rep){ return repParts(rep).reduce((a,p) => a + (+p.prix_vente || 0) * (+p.qty || 0), 0) + (+rep.labour || 0); }
+function exportDB(){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], {type:"application/json"})); a.download = DB_KEY + ".json"; a.click(); }
+function importDB(ev){ const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { DB = JSON.parse(r.result); saveDB(); render(); } catch(e){ alert("ملف غير صالح"); } }; r.readAsText(f); }
+
+function render(){
+  document.querySelectorAll("#mainNav button").forEach(b => b.classList.toggle("on", b.dataset.view === VIEW));
+  const app = document.getElementById("app");
+  if (VIEW === "dashboard") app.innerHTML = vDashboard();
+  else if (VIEW === "repairs") app.innerHTML = vRepairs();
+  else if (VIEW === "clients") app.innerHTML = vClients();
+}
+document.querySelectorAll("#mainNav button").forEach(b => b.addEventListener("click", () => { VIEW = b.dataset.view; OPEN_REP = null; render(); }));
+
+function vDashboard(){
+  const reps = DB.repairs;
+  const fact = reps.filter(r => r.status === "facturee");
+  const caHT = fact.reduce((a,r) => a + repSell(r), 0);
+  const couts = fact.reduce((a,r) => a + repCost(r), 0);
+  return `<div class="grid">
+    <div class="stat"><div class="n">${reps.length}</div><div class="l">مجموع الإصلاحات</div></div>
+    <div class="stat"><div class="n">${reps.filter(r => r.status === "en_cours").length}</div><div class="l">إصلاحات جارية</div></div>
+    <div class="stat"><div class="n">${fact.length}</div><div class="l">إصلاحات مفوترة</div></div>
+    <div class="stat"><div class="n">${fmt(caHT)} دج</div><div class="l">رقم الأعمال المفوتر (HT)</div></div>
+    <div class="stat"><div class="n">${fmt(caHT * 1.19)} دج</div><div class="l">رقم الأعمال المفوتر (TTC)</div></div>
+    <div class="stat"><div class="n">${fmt(caHT - couts)} دج</div><div class="l">الهامش بعد تكلفة القطع (داخلي)</div></div>
+  </div>
+  <div class="card"><h2>سير العمل</h2><p class="mut">فتح بطاقة إصلاح ← طباعة البطاقة الداخلية مسبقة التعبئة للميكانيكي (يكملها باليد في الموقع) ← إدخال المعطيات الراجعة في المنصة ← فاتورة الزبون (بلا أسعار الشراء الداخلية).</p></div>`;
+}
+
+function vRepairs(){
+  const clientOpts = DB.clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  const rows = [...DB.repairs].reverse().map(r => `<tr>
+    <td><b>${esc(r.ref)}</b></td><td>${esc(r.date || "")}</td><td>${esc(clientName(r.client_id))}</td>
+    <td>${esc(r.marque)} ${esc(r.type)}<br><span class="mut">${esc(r.immat)}</span></td>
+    <td><span class="badge ${r.status === "facturee" ? "b-fact" : "b-cours"}">${r.status === "facturee" ? "مفوترة" : "جارية"}</span></td>
+    <td>${fmt(repSell(r))} دج</td>
+    <td style="white-space:nowrap"><button class="btn sm" onclick="openRep(${r.id})">📂 فتح البطاقة</button>
+    <button class="btn sm alt" onclick="printFicheInterne(${r.id})">🖨 البطاقة الداخلية</button>
+    <button class="btn sm alt" onclick="printFacture(${r.id})">🧾 الفاتورة</button></td></tr>`).join("");
+  let detail = "";
+  if (OPEN_REP){ const r = byId(DB.repairs, OPEN_REP); if (r) detail = vRepDetail(r); }
+  return `<div class="card"><h2>فتح بطاقة إصلاح جديدة</h2>
+  <form onsubmit="addRep(event)"><div class="frow">
+    <div><label>الزبون *</label><select name="client_id" required>${clientOpts}</select></div>
+    <div><label>التاريخ</label><input name="date" type="date" value="${today()}"></div>
+    <div><label>ماركة السيارة/الآلة</label><input name="marque"></div>
+    <div><label>النوع</label><input name="type"></div>
+    <div><label>رقم التسجيل (Immatriculation)</label><input name="immat"></div>
+    <div><label>المصلحة (Service)</label><input name="service"></div>
+    <div><label>السائق</label><input name="chauffeur"></div>
+    <div><label>هاتف السائق</label><input name="tel"></div>
+    <div><label>الأجل (Délai)</label><input name="delai"></div>
+    <div><label>الكيلومتراج (KM)</label><input name="km"></div>
+    <div><label>الكراج (Garage)</label><input name="garage"></div>
+    <div><label>العون (Agent)</label><input name="agent"></div>
+    <div><label>رقم DPS</label><input name="dps"></div>
+    <div><label>رقم طلب الشراء (BC)</label><input name="bc"></div>
+  </div><div style="margin-top:12px"><button class="btn ok">+ فتح البطاقة</button></div></form></div>
+  <div class="card"><h2>سجل الإصلاحات (${DB.repairs.length})</h2>
+  ${DB.repairs.length ? `<table><tr><th>المرجع</th><th>التاريخ</th><th>الزبون</th><th>السيارة</th><th>الحالة</th><th>المبلغ (HT)</th><th></th></tr>${rows}</table>` : '<p class="mut">لا توجد إصلاحات بعد.</p>'}</div>
+  ${detail}`;
+}
+function addRep(ev){
+  ev.preventDefault(); const f = new FormData(ev.target);
+  const id = DB.seq.rep++;
+  DB.repairs.push({ id, ref: "REP-" + String(id).padStart(4, "0"), client_id: +f.get("client_id"), date: f.get("date"),
+    marque: f.get("marque"), type: f.get("type"), immat: f.get("immat"), service: f.get("service"), chauffeur: f.get("chauffeur"),
+    tel: f.get("tel"), delai: f.get("delai"), km: f.get("km"), garage: f.get("garage"), agent: f.get("agent"),
+    dps: f.get("dps"), bc: f.get("bc"), parts: [], labour: 0, status: "en_cours", invoice_no: "" });
+  saveDB(); OPEN_REP = id; render();
+}
+function openRep(id){ OPEN_REP = id; render(); setTimeout(() => { const el = document.getElementById("repDetail"); if (el) el.scrollIntoView({behavior:"smooth"}); }, 60); }
+function vRepDetail(r){
+  const parts = repParts(r).map((p, ix) => `<tr>
+    <td><input value="${esc(p.article)}" onchange="updPart(${r.id},${ix},'article',this.value)"></td>
+    <td><input value="${esc(p.fournisseur)}" onchange="updPart(${r.id},${ix},'fournisseur',this.value)"></td>
+    <td><input type="number" step="any" value="${p.qty}" onchange="updPart(${r.id},${ix},'qty',this.value)"></td>
+    <td><input type="number" step="any" value="${p.prix_achat}" onchange="updPart(${r.id},${ix},'prix_achat',this.value)"></td>
+    <td><input type="number" step="any" value="${p.prix_vente}" onchange="updPart(${r.id},${ix},'prix_vente',this.value)"></td>
+    <td><input value="${esc(p.mecanicien)}" onchange="updPart(${r.id},${ix},'mecanicien',this.value)"></td>
+    <td><button class="btn sm red" onclick="delPart(${r.id},${ix})">✕</button></td></tr>`).join("");
+  return `<div class="card" id="repDetail" style="background:#f8fafc"><h2>${esc(r.ref)} — ${esc(r.marque)} ${esc(r.type)} (${esc(r.immat)}) — ${esc(clientName(r.client_id))}</h2>
+  <p class="mut">BC: ${esc(r.bc || "—")} · DPS: ${esc(r.dps || "—")} · السائق: ${esc(r.chauffeur || "—")} · العون: ${esc(r.agent || "—")} · KM: ${esc(r.km || "—")}</p>
+  <h3>قطع الغيار — أسعار الشراء داخلية وسرية (ما تظهرش في فاتورة الزبون)</h3>
+  <table><tr><th>القطعة / Article</th><th>المورد</th><th>الكمية</th><th>سعر الشراء (داخلي)</th><th>سعر البيع (للزابون)</th><th>الميكانيكي</th><th></th></tr>${parts}</table>
+  <div style="margin-top:8px"><button class="btn sm" onclick="addPart(${r.id})">+ زيادة قطعة</button></div>
+  <div class="frow" style="margin-top:12px">
+    <div><label>اليد العاملة (Main d'œuvre) — دج</label><input type="number" step="any" value="${r.labour || 0}" onchange="updLabour(${r.id}, this.value)"></div>
+    <div><label>الحالة</label><select onchange="updStatus(${r.id}, this.value)"><option value="en_cours" ${r.status === "en_cours" ? "selected" : ""}>جارية</option><option value="facturee" ${r.status === "facturee" ? "selected" : ""}>مفوترة</option></select></div>
+    <div><label>رقم الفاتورة</label><input value="${esc(r.invoice_no || "")}" onchange="updInvNo(${r.id}, this.value)" placeholder="مثال: 001/2027"></div>
+  </div>
+  <p style="margin-top:10px">تكلفة القطع الداخلية: <b>${fmt(repCost(r))} دج</b> · مبلغ الزبون HT: <b>${fmt(repSell(r))} دج</b> · TTC: <b>${fmt(repSell(r) * 1.19)} دج</b></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="printFicheInterne(${r.id})">🖨 طباعة البطاقة الداخلية (للميكانيكي)</button>
+    <button class="btn alt" onclick="printFacture(${r.id})">🧾 طباعة فاتورة الزبون</button>
+  </div></div>`;
+}
+function addPart(id){ const r = byId(DB.repairs, id); r.parts = repParts(r); r.parts.push({article:"", fournisseur:"", qty:1, prix_achat:0, prix_vente:0, mecanicien:""}); saveDB(); render(); }
+function delPart(id, ix){ const r = byId(DB.repairs, id); r.parts.splice(ix, 1); saveDB(); render(); }
+function updPart(id, ix, k, v){ const r = byId(DB.repairs, id); r.parts[ix][k] = (k === "qty" || k.startsWith("prix")) ? +v : v; saveDB(); }
+function updLabour(id, v){ const r = byId(DB.repairs, id); r.labour = +v || 0; saveDB(); render(); }
+function updStatus(id, v){ const r = byId(DB.repairs, id); r.status = v; saveDB(); render(); }
+function updInvNo(id, v){ const r = byId(DB.repairs, id); r.invoice_no = v; saveDB(); }
+
+function vClients(){
+  const rows = DB.clients.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.rc || "")}</td><td>${esc(c.nif || "")}</td><td>${esc(c.phone || "")}</td><td>${esc(c.address || "")}</td></tr>`).join("");
+  return `<div class="card"><h2>زيادة زبون</h2><form onsubmit="addClient(event)"><div class="frow">
+    <div><label>الاسم / المؤسسة *</label><input name="name" required></div>
+    <div><label>RC</label><input name="rc"></div><div><label>NIF</label><input name="nif"></div>
+    <div><label>NIS</label><input name="nis"></div><div><label>AI</label><input name="ai"></div>
+    <div><label>الهاتف</label><input name="phone"></div><div><label>العنوان</label><input name="address"></div>
+  </div><div style="margin-top:10px"><button class="btn ok">+ زيادة</button></div></form></div>
+  <div class="card"><h2>الزبائن (${DB.clients.length})</h2><table><tr><th>الزبون</th><th>RC</th><th>NIF</th><th>الهاتف</th><th>العنوان</th></tr>${rows}</table></div>
+  <div class="card"><h2>هوية المؤسسة (تظهر في الوثائق)</h2><p class="mut">${esc(DB.company.name)}<br>${esc(DB.company.address)}<br>RC: ${esc(DB.company.rc)} · NIF: ${esc(DB.company.nif)} · NIS: ${esc(DB.company.nis)} · AI: ${esc(DB.company.ai)}<br>RIB: ${esc(DB.company.rib)} · ${esc(DB.company.tel || "")} · ${esc(DB.company.email || "")}</p></div>`;
+}
+function addClient(ev){ ev.preventDefault(); const f = new FormData(ev.target);
+  DB.clients.push({ id: DB.seq.client++, name: f.get("name"), rc: f.get("rc"), nif: f.get("nif"), nis: f.get("nis"), ai: f.get("ai"), phone: f.get("phone"), address: f.get("address") });
+  saveDB(); render(); }
+
+function printDoc(html){
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="fr" dir="ltr"><head><meta charset="UTF-8"><title>Document</title>
+  <style>body{font-family:'Segoe UI',Tahoma,Arial;color:#16283c;padding:22px} table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid #b9c6d4;padding:7px;text-align:left} th{background:#eef2f7}
+  .head{border-bottom:3px solid #20303f;padding-bottom:8px;margin-bottom:12px} h1{font-size:19px;margin:0}
+  .warn{background:#fdecec;border:1px solid #c0392b;color:#c0392b;padding:8px;text-align:center;font-weight:700;margin-bottom:12px}</style></head>
+  <body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+function headBlock(){
+  const co = DB.company;
+  return `<div class="head"><h1>${esc(co.name)}</h1><div>${esc(co.address)}</div>
+  <div>RC: ${esc(co.rc)} · NIF: ${esc(co.nif)} · NIS: ${esc(co.nis)} · AI: ${esc(co.ai)}</div>
+  <div>RIB: ${esc(co.rib)} · Tél: ${esc(co.tel || "")} · ${esc(co.email || "")}</div></div>`;
+}
+function printFicheInterne(id){
+  const r = byId(DB.repairs, id); const c = byId(DB.clients, r.client_id) || {};
+  const rows = repParts(r).map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.article)}</td><td>${esc(p.fournisseur)}</td><td>${fmt(p.qty)}</td><td>${fmt(p.prix_achat)}</td><td>${esc(p.mecanicien)}</td></tr>`).join("");
+  const blanks = Array.from({length: 5}, (_, i) => `<tr><td>${repParts(r).length + i + 1}</td><td style="height:26px"></td><td></td><td></td><td></td><td></td></tr>`).join("");
+  printDoc(`${headBlock()}<div class="warn">DOCUMENT INTERNE — PRIX D'ACHAT CONFIDENTIELS — NE PAS REMETTRE AU CLIENT</div>
+  <h2 style="text-align:center">FICHE DE RÉPARATION ET SUIVI AUTOMOBILE — VERSION INTERNE</h2>
+  <table><tr><td><b>Marque:</b> ${esc(r.marque)}</td><td><b>Type:</b> ${esc(r.type)}</td><td><b>Immatriculation:</b> ${esc(r.immat)}</td></tr>
+  <tr><td><b>Service:</b> ${esc(r.service || "")}</td><td><b>Chauffeur:</b> ${esc(r.chauffeur || "")}</td><td><b>Téléphone:</b> ${esc(r.tel || "")}</td></tr>
+  <tr><td><b>Délai:</b> ${esc(r.delai || "")}</td><td><b>Client:</b> ${esc(c.name || "")}</td><td><b>Date:</b> ${esc(r.date || "")}</td></tr>
+  <tr><td><b>N° Fiche:</b> ${esc(r.ref)}</td><td><b>DPS:</b> ${esc(r.dps || "")}</td><td><b>BC:</b> ${esc(r.bc || "")}</td></tr>
+  <tr><td><b>KM:</b> ${esc(r.km || "")}</td><td><b>Garage:</b> ${esc(r.garage || "")}</td><td><b>Agent:</b> ${esc(r.agent || "")}</td></tr></table>
+  <p><b>Pièces et travaux</b> (compléter à la main sur site si besoin) :</p>
+  <table><tr><th>N°</th><th>Article / Pièces</th><th>Fournisseur</th><th>Qté</th><th>Prix d'achat (interne)</th><th>Mécanicien</th></tr>${rows}${blanks}
+  <tr><td colspan="4"><b>Total coût pièces (interne)</b></td><td><b>${fmt(repCost(r))}</b></td><td></td></tr></table>
+  <p>Main d'œuvre: .................... · Signature du mécanicien: .................... · Signature de l'agent: ....................</p>`);
+}
+function printFacture(id){
+  const r = byId(DB.repairs, id); const c = byId(DB.clients, r.client_id) || {}; const co = DB.company;
+  const rows = repParts(r).map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.article)}</td><td>${fmt(p.qty)}</td><td>${fmt(p.prix_vente)}</td><td>${fmt((+p.prix_vente || 0) * (+p.qty || 0))}</td></tr>`).join("");
+  const ht = repSell(r), tva = Math.round(ht * 0.19 * 100) / 100;
+  printDoc(`${headBlock()}
+  <h2 style="text-align:center">FACTURE N° ${esc(r.invoice_no || "....../....")}</h2>
+  <p><b>Client:</b> ${esc(c.name || "")}<br>RC: ${esc(c.rc || "")} · NIF: ${esc(c.nif || "")} · NIS: ${esc(c.nis || "")} · AI: ${esc(c.ai || "")}<br>${esc(c.address || "")}</p>
+  <p><b>Véhicule:</b> ${esc(r.marque)} ${esc(r.type)} — ${esc(r.immat)} · <b>BC:</b> ${esc(r.bc || "")} · <b>Date:</b> ${esc(r.date || "")}</p>
+  <table><tr><th>N°</th><th>Désignation</th><th>Qté</th><th>P.U (DA)</th><th>Montant (DA)</th></tr>${rows}
+  ${(+r.labour || 0) > 0 ? `<tr><td></td><td>Main d'œuvre</td><td>1</td><td>${fmt(r.labour)}</td><td>${fmt(r.labour)}</td></tr>` : ""}
+  <tr><td colspan="4"><b>TOTAL HT</b></td><td><b>${fmt(ht)}</b></td></tr>
+  <tr><td colspan="4">TVA 19%</td><td>${fmt(tva)}</td></tr>
+  <tr><td colspan="4"><b>TOTAL TTC</b></td><td><b>${fmt(ht + tva)}</b></td></tr></table>
+  <p style="margin-top:26px">L'entreprise: ........................ &nbsp;&nbsp; Le client: ........................</p>`);
+}
+
+/* ===== قفل الدخول / تسجيل الخروج ===== */
+function lockNow(){ sessionStorage.removeItem(DB_KEY + "_unlocked"); location.reload(); }
+function unlockTry(){
+  const v = document.getElementById("lockPin").value.trim();
+  const saved = localStorage.getItem(DB_KEY + "_lock") || "";
+  if (!saved){ if (v.length < 4){ document.getElementById("lockMsg").textContent = "اختر رمز دخول من 4 أرقام على الأقل"; return; }
+    localStorage.setItem(DB_KEY + "_lock", v); sessionStorage.setItem(DB_KEY + "_unlocked", "1"); document.getElementById("lockScreen").style.display = "none"; return; }
+  if (v === saved){ sessionStorage.setItem(DB_KEY + "_unlocked", "1"); document.getElementById("lockScreen").style.display = "none"; }
+  else document.getElementById("lockMsg").textContent = "الرمز غلط — عاود المحاولة";
+}
+(function(){ const saved = localStorage.getItem(DB_KEY + "_lock") || "";
+  if (!sessionStorage.getItem(DB_KEY + "_unlocked")){ const ls = document.getElementById("lockScreen"); ls.style.display = "flex";
+    if (!saved){ document.getElementById("lockMsg").textContent = "أول مرة: اختر رمز دخول للمنصة (يتحفظ في هذا الجهاز)";
+      document.getElementById("lockHint").textContent = "هذا الرمز يحمي المنصة في هذا الجهاز — اختر واحد تتفكرو."; } }
+})();
+render();
+</script>
+</body>
+</html>
