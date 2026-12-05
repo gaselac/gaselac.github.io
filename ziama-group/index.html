@@ -173,6 +173,7 @@ function mergeRealCases(){
 }
 mergeRealCases();
 mergeStock();
+mergeDirections();
 function loadDB(){
   try{ const d = JSON.parse(localStorage.getItem(DB_KEY)); if(d && d.interventions) return d; }catch(e){}
   return seedDB();
@@ -219,6 +220,23 @@ function seedDB(){
     {id:3, name:"Pince dengrage", unit:"UN", qty:0, min:0, price:0}],
   stock_moves:[],
   seq:{client:2, team:1, contract:2, interv:2, invoice:2, stock:4, move:1} };
+}
+const DIR_SEED = [
+  { name_ar:"جسر قسنطينة", name_fr:"Direction de Distribution Gué de Constantine", agencies:[
+    {name_ar:"براقي", name_fr:"Agence commerciale Baraki"},
+    {name_ar:"سيدي موسى", name_fr:"Agence commerciale Sidi Moussa"},
+    {name_ar:"جسر قسنطينة", name_fr:"Agence commerciale Gué de Constantine"},
+    {name_ar:"عين النعجة", name_fr:"Agence commerciale Ain Naâdja"} ]},
+  { name_ar:"الحراش", name_fr:"Direction de Distribution El Harrach", agencies:[] },
+  { name_ar:"سيدي عبد الله", name_fr:"Direction de Distribution Sidi Abdellah", agencies:[] },
+  { name_ar:"الدار البيضاء", name_fr:"Direction de Distribution Dar El Beïda", agencies:[] },
+  { name_ar:"بولوغين", name_fr:"Direction de Distribution Bologhine", agencies:[] },
+  { name_ar:"بلوزداد", name_fr:"Direction de Distribution Belouizdad", agencies:[] },
+  { name_ar:"بومرداس", name_fr:"Direction de Distribution Boumerdès", agencies:[] }
+];
+function mergeDirections(){
+  if(!Array.isArray(DB.directions)) DB.directions = [];
+  DIR_SEED.forEach(s => { if(!DB.directions.some(d => d.name_fr === s.name_fr)) DB.directions.push({ id: uid("dir"), name_ar: s.name_ar, name_fr: s.name_fr, agencies: s.agencies.map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })) }); });
 }
 function mergeStock(){
   if(!DB.stock){ DB.stock = [ {id:1, name:"Cable", unit:"UN", qty:0, min:0, price:0}, {id:2, name:"Connecteur", unit:"UN", qty:0, min:0, price:0}, {id:3, name:"Pince dengrage", unit:"UN", qty:0, min:0, price:0} ]; }
@@ -368,7 +386,22 @@ function vClients(){
     <div><label>الوكالة (Agence) — تخرج في الأتاشمو</label><input name="agency" placeholder="Agence commerciale Baraki"></div>
   </div><button class="btn">+ إضافة</button></form></div>
   <div class="card"><h2>المؤسسات (${DB.clients.length})</h2>
-  ${DB.clients.length? `<table><tr><th>المؤسسة</th><th>المتصل</th><th>الهاتف</th><th>العنوان</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد مؤسسات بعد.</div>`}</div>`;
+  ${DB.clients.length? `<table><tr><th>المؤسسة</th><th>المتصل</th><th>الهاتف</th><th>العنوان</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد مؤسسات بعد.</div>`}</div>
+  <div class="card"><h2>🏢 مديريات التوزيع والوكالات التجارية — سونلغاز</h2>
+  <p class="mut">سجل المديريات ووكالاتها هنا — في بطاقة الاستقبال، الموظف يختار المديرية أولًا ثم تظهر له غير وكالاتها هي، باش ما يغلطش. الأسماء بالعربية والفرنسية.</p>
+  <form onsubmit="addDirection(event)"><div class="row">
+    <div><label>اسم المديرية بالعربية *</label><input name="name_ar" required placeholder="مثال: جسر قسنطينة"></div>
+    <div><label>Nom en français *</label><input name="name_fr" required placeholder="Direction de Distribution Gué de Constantine"></div>
+  </div><button class="btn">+ إضافة مديرية</button></form>
+  ${DB.directions.map(d=>`<div style="border:1px solid #dbe4ef;border-radius:10px;padding:10px 12px;margin-top:12px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>مديرية ${esc(d.name_ar)}</b><span class="mut">${esc(d.name_fr)}</span><span style="flex:1"></span><button class="btn sm bad" onclick="delDirection('${d.id}')">حذف المديرية</button></div>
+    <div style="margin-top:6px">${(d.agencies||[]).length? d.agencies.map((a,ix)=>`<span style="display:inline-block;background:#eef4fb;border:1px solid #c9dcf2;border-radius:20px;padding:3px 10px;margin:2px">🏢 وكالة ${esc(a.name_ar)} · ${esc(a.name_fr)} <a href="#" onclick="delAgency('${d.id}',${ix});return false" style="color:#c0392b;text-decoration:none;font-weight:800">✕</a></span>`).join("") : '<span class="mut">لا وكالات مسجلة بعد.</span>'}</div>
+    <form onsubmit="addAgency(event,'${d.id}')" style="margin-top:8px"><div class="row">
+      <div><label>وكالة جديدة — بالعربية *</label><input name="name_ar" required placeholder="مثال: براقي"></div>
+      <div><label>Agence — en français *</label><input name="name_fr" required placeholder="Agence commerciale Baraki"></div>
+    </div><button class="btn sm">+ إضافة وكالة لهذه المديرية</button></form>
+  </div>`).join("")}
+  </div>`;
 }
 function addClient(e){ e.preventDefault(); const f=new FormData(e.target);
   DB.clients.push({id:uid("client"), name:f.get("name"), contact:f.get("contact"), phone:f.get("phone"), address:f.get("address"), region:f.get("region"), agency:f.get("agency")});
@@ -456,20 +489,14 @@ function vInterventions(){
     <div class="row" style="margin-top:8px">
       <div><label>اسم المتصل *</label><input name="caller_name" required placeholder="اسم الشخص أو المسؤول اللي اتصل"></div>
       <div><label>رقم الهاتف *</label><input name="caller_phone" required placeholder="06 XX XX XX XX"></div>
-      <div><label>جهة الطلب (المتصل)</label><select name="caller_type">
-        <optgroup label="مديريات التوزيع — سونلغاز">
-          <option>سونلغاز التوزيع — مديرية جسر قسنطينة</option><option>سونلغاز التوزيع — مديرية الحراش</option>
-          <option>سونلغاز التوزيع — مديرية سيدي عبد الله</option><option>سونلغاز التوزيع — مديرية الدار البيضاء</option>
-          <option>سونلغاز التوزيع — مديرية بولوغين</option><option>سونلغاز التوزيع — مديرية بلوزداد</option>
-        </optgroup>
-        <optgroup label="وكالات تجارية — تابعة لمديرية جسر قسنطينة">
-          <option>سونلغاز — وكالة تجارية براقي</option><option>سونلغاز — وكالة تجارية سيدي موسى</option>
-          <option>سونلغاز — وكالة تجارية جسر قسنطينة</option><option>سونلغاز — وكالة تجارية عين النعجة</option>
-        </optgroup>
-        <optgroup label="أخرى">
-          <option>مؤسسة عمومية</option><option>مؤسسة خاصة</option><option>زبون خاص / فرد</option><option>أخرى</option>
-        </optgroup>
+      <div><label>جهة الطلب — المديرية</label><select name="caller_dir" id="callerDir" onchange="onDirChange()">
+        <option value="">— اختر المديرية / الجهة —</option>
+        ${DB.directions.map(d=>`<option value="${d.id}">سونلغاز التوزيع — مديرية ${esc(d.name_ar)} · ${esc(d.name_fr.replace("Direction de Distribution ","DD "))}</option>`).join("")}
+        <option value="__pub">مؤسسة عمومية</option><option value="__priv">مؤسسة خاصة</option><option value="__ind">زبون خاص / فرد</option><option value="__other">أخرى</option>
       </select></div>
+      <div><label>الوكالة التجارية التابعة للمديرية</label><select name="caller_agency" id="callerAgency" disabled>
+        <option value="">— اختر المديرية أولًا —</option>
+      </select></div></div>
     </div>
   </div>
   <div class="row">
@@ -489,11 +516,38 @@ function vInterventions(){
   ${DB.interventions.length? `<table><tr><th>المرجع</th><th>التدخل</th><th>المؤسسة</th><th>الفرقة</th><th>تاريخ الطلب</th><th>الحالة</th><th>الأتاشمو</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد تدخلات بعد.</div>`}</div>
   ${detail}`;
 }
+function callerTypeOf(f){
+  const dv = f.get("caller_dir")||"";
+  const gen = { __pub:"مؤسسة عمومية", __priv:"مؤسسة خاصة", __ind:"زبون خاص / فرد", __other:"أخرى" };
+  if(gen[dv]) return gen[dv];
+  const d = byId(DB.directions, isNaN(+dv)? dv : +dv) || DB.directions.find(x=>String(x.id)===String(dv));
+  if(!d) return "";
+  const ag = f.get("caller_agency")||"";
+  return "سونلغاز التوزيع — مديرية " + d.name_ar + (ag? " — وكالة " + ag : "");
+}
+function onDirChange(){
+  const dv = document.getElementById("callerDir").value;
+  const ag = document.getElementById("callerAgency");
+  const d = DB.directions.find(x=>String(x.id)===String(dv));
+  if(!d){ ag.innerHTML = '<option value="">— اختر المديرية أولًا —</option>'; ag.disabled = true; return; }
+  ag.disabled = false;
+  ag.innerHTML = '<option value="">— بدون وكالة محددة —</option>' + (d.agencies||[]).map(a=>`<option value="${esc(a.name_ar)}">وكالة ${esc(a.name_ar)} · ${esc(a.name_fr.replace("Agence commerciale ",""))}</option>`).join("");
+  if(!(d.agencies||[]).length) ag.innerHTML = '<option value="">— لا وكالات مسجلة لهذه المديرية بعد (سجلها في «المؤسسات») —</option>';
+}
+function addDirection(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.directions.push({ id: uid("dir"), name_ar: f.get("name_ar"), name_fr: f.get("name_fr"), agencies: [] });
+  saveDB(); render(); }
+function delDirection(id){ if(!confirm("حذف هذه المديرية ووكالاتها؟")) return; DB.directions = DB.directions.filter(d=>String(d.id)!==String(id)); saveDB(); render(); }
+function addAgency(e, dirId){ e.preventDefault(); const f=new FormData(e.target);
+  const d = DB.directions.find(x=>String(x.id)===String(dirId)); if(!d) return;
+  d.agencies = d.agencies||[]; d.agencies.push({ name_ar: f.get("name_ar"), name_fr: f.get("name_fr") });
+  saveDB(); render(); }
+function delAgency(dirId, ix){ const d = DB.directions.find(x=>String(x.id)===String(dirId)); if(!d) return; d.agencies.splice(ix,1); saveDB(); render(); }
 function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts, +f.get("contract_id"));
   const id = uid("interv");
   DB.interventions.push({ id, ref:"INT-"+String(id).padStart(4,"0"), contract_id:c.id, client_id:c.client_id,
     team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
-    caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:f.get("caller_type")||"",
+    caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:callerTypeOf(f), direction_id:f.get("caller_dir")||"", agency_name:f.get("caller_agency")||"",
     service_type:f.get("service_type")||"",
     ticket:f.get("ticket")||"", os_no:f.get("os_no")||"",
     status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
