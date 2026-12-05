@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a2540">
+<link rel="apple-touch-icon" href="logo-192.png">
 <title>GasElac — منصة تسيير التدخلات | غاز وكهرباء</title>
 <link rel="icon" href="logo-256.png">
 <style>
@@ -77,6 +80,7 @@ textarea{resize:vertical; min-height:64px}
     <p>منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات</p>
   </div>
   <div class="spacer"></div>
+  <button class="hdr-btn" id="btnInstall" style="display:none">📥 تثبيت على المكتب</button>
   <button class="hdr-btn" onclick="exportDB()">⬇ تصدير البيانات</button>
   <button class="hdr-btn" onclick="document.getElementById('importFile').click()">⬆ استيراد</button>
   <input type="file" id="importFile" accept=".json" class="hidden" onchange="importDB(event)">
@@ -280,6 +284,13 @@ function vContracts(){
         <div><label>السعر الوحدوي (دج) *</label><input name="price" type="number" step="0.01" required></div>
       </div><button class="btn sm blue">+ إضافة بند سعر</button>
       <button class="btn sm bad" type="button" onclick="delRow('contracts',${c.id})">حذف العقد</button></form>
+      <div class="mt" style="background:#f7fafc;border:1px dashed #b9c9da;border-radius:10px;padding:10px 12px">
+        <b>📁 وثائق العقد (${(c.docs||[]).length})</b>
+        <span class="mut"> — الوثائق اللازمة للعقد المبرم: العقد الممضى، دفتر الشروط، الاتفاقية الإطارية، أوامر الخدمة، محاضر الاستلام…</span>
+        ${(c.docs||[]).map((d,ix)=>`<div class="row" style="margin-top:6px"><span class="grow">📄 ${esc(d.name)} <span class="mut">(${Math.max(1,Math.round((d.size||0)/1024))} Ko · ${esc(d.date||"")})</span></span><a class="btn sm blue" href="${d.data}" download="${esc(d.name)}">فتح / تحميل</a><button class="btn sm bad" type="button" onclick="delContractDoc(${c.id},${ix})">حذف</button></div>`).join("")}
+        <div class="mt"><label class="btn sm">+ إضافة وثيقة (PDF أو صورة)<input type="file" accept=".pdf,image/*" style="display:none" onchange="addContractDoc(${c.id}, this)"></label>
+        <span class="mut">حدّ أقصى ~1.5MB للوثيقة في هذه النسخة (التخزين المحلي).</span></div>
+      </div>
     </div>`;}).join("");
   const clientOpts = DB.clients.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
   return `<div class="card"><h2>إضافة عقد</h2>
@@ -625,6 +636,21 @@ function importDB(ev){
 }
 
 render();
+</script>
+<script>
+function addContractDoc(cid, input){
+  const file = input.files && input.files[0]; if(!file) return;
+  if(file.size > 1500000){ alert("الوثيقة كبيرة بزاف (أكثر من 1.5MB) — صغّرها أو امسحها بجودة أقل. التخزين الكبير يجي مع قاعدة البيانات الأونلاين."); return; }
+  const r = new FileReader();
+  r.onload = () => { const c = byId(DB.contracts, cid); if(!c) return; c.docs = c.docs || [];
+    c.docs.push({ name: file.name, size: file.size, data: r.result, date: today() }); saveDB(); render(); };
+  r.readAsDataURL(file);
+}
+function delContractDoc(cid, ix){ const c = byId(DB.contracts, cid); if(!c || !c.docs) return; c.docs.splice(ix,1); saveDB(); render(); }
+let _deferredInstall = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _deferredInstall = e; const b = document.getElementById("btnInstall"); if(b) b.style.display = ""; });
+document.getElementById("btnInstall").addEventListener("click", async () => { if(_deferredInstall){ _deferredInstall.prompt(); await _deferredInstall.userChoice; _deferredInstall = null; document.getElementById("btnInstall").style.display = "none"; } });
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 </script>
 </body>
 </html>
