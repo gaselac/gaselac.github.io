@@ -90,7 +90,9 @@ textarea{resize:vertical; min-height:64px}
   <button data-view="dashboard" class="on">🏠 لوحة القيادة</button>
   <button data-view="interventions">🛠 التدخلات</button>
   <button data-view="cards">🗂 بطاقات التدخل</button>
+  <button data-view="attachements">📋 الأتاشمو</button>
   <button data-view="documents">📁 الوثائق</button>
+  <button data-view="marketing">📣 مديرية التسويق</button>
   <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
   <button data-view="invoices">🧾 الفواتير</button>
   <button data-view="contracts">📄 العقود</button>
@@ -104,7 +106,15 @@ textarea{resize:vertical; min-height:64px}
 /* ============ GasElac v1 — data (localStorage) ============ */
 const DB_KEY = "gaselac_db_v1";
 let DB = loadDB();
-if(!DB.documents) DB.documents = [{ id: 9001, name: "Marché à Commande « Dépannage » N°60/Électricité/2026 — العقد الممضى (سونلغاز)", category: "عقد", url: "docs/Contrat_spa_elect.pdf", data: null, date: "2026-12-05", size: 17375995 }];
+const HOSTED_DOCS = [
+  { id: 9001, name: "Marché à Commande « Dépannage » N°60/Électricité/2026 — العقد الممضى (سونلغاز)", category: "عقد", url: "docs/Contrat_spa_elect.pdf", data: null, date: "2026-12-05", size: 17375995 },
+  { id: 9002, name: "Autorisation N°2026005471 — Sonelgaz Distribution: ouvrages électricité type «A» (ZIAMA GROUP)", category: "أخرى", url: "docs/Autorisation_Sonelgaz_TypeA_2026.pdf", data: null, date: "2026-01-28", size: 163159 },
+  { id: 9003, name: "السجل التجاري — SPA التهيئة الصناعية (AI SPA) — RC 09/00-0962319 B 08", category: "أخرى", url: "docs/RC_AI_SPA.pdf", data: null, date: "2026-12-05", size: 1192185 },
+  { id: 9004, name: "Marché à Commande « Dépannage » N°05/Gaz/2026 — العقد الممضى غاز (سونلغاز، غي قسنطينة)", category: "عقد", url: "docs/Contrat_depannage_gaz.pdf", data: null, date: "2026-12-05", size: 18068576 }
+];
+if(!DB.documents) DB.documents = HOSTED_DOCS.slice();
+else HOSTED_DOCS.forEach(h => { if(!DB.documents.some(d => d.url === h.url)) DB.documents.push(h); });
+if(!DB.contracts.some(c => c.ref === "05/Gaz/2026")) DB.contracts.push({ id: 9005, client_id: 1, ref: "05/Gaz/2026", title: "Marché à commande (dépannage) — Gaz", start: "2026-01-01", end: "2026-12-31", lines: [], docs: [] });
 function loadDB(){
   try{ const d = JSON.parse(localStorage.getItem(DB_KEY)); if(d && d.interventions) return d; }catch(e){}
   return seedDB();
@@ -202,7 +212,9 @@ function render(){
   if(VIEW==="dashboard") app.innerHTML = vDashboard();
   else if(VIEW==="interventions") app.innerHTML = vInterventions();
   else if(VIEW==="cards") app.innerHTML = vCards();
+  else if(VIEW==="attachements") app.innerHTML = vAttachements();
   else if(VIEW==="documents") app.innerHTML = vDocuments();
+  else if(VIEW==="marketing") app.innerHTML = vMarketing();
   else if(VIEW==="controller") app.innerHTML = vController();
   else if(VIEW==="invoices") app.innerHTML = vInvoices();
   else if(VIEW==="contracts") app.innerHTML = vContracts();
@@ -258,7 +270,9 @@ function addClient(e){ e.preventDefault(); const f=new FormData(e.target);
 function vTeams(){
   const rows = DB.teams.map(t=>`<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.leader||"")}</td><td>${esc(t.specialty||"")}</td><td>${esc(t.whatsapp||"")}</td>
     <td><button class="btn sm bad" onclick="delRow('teams',${t.id})">حذف</button></td></tr>`).join("");
+  const presets = ["Équipe Réfection Électricité","Équipe Dépannage Électricité","Équipe Dépannage Gaz","Équipe Soudeur Gaz","Divisionnaire","Équipe de Terrassement (حفر وأشغال)"];
   return `<div class="card"><h2>إضافة فرقة تدخل</h2>
+  <p class="mut">فرق جاهزة — انقر اسمًا ليُملأ في الحقل: ${presets.map(p=>`<button type="button" class="btn sm ghost" onclick="document.querySelector('input[name=name]').value='${p.replace(/'/g,"")}'">${p}</button>`).join(" ")}</p>
   <form onsubmit="addTeam(event)"><div class="row">
     <div><label>اسم الفرقة *</label><input name="name" required placeholder="مثال: فرقة الغاز 1"></div>
     <div><label>رئيس الفرقة</label><input name="leader"></div>
@@ -333,9 +347,19 @@ function vInterventions(){
     <div class="row" style="margin-top:8px">
       <div><label>اسم المتصل *</label><input name="caller_name" required placeholder="اسم الشخص أو المسؤول اللي اتصل"></div>
       <div><label>رقم الهاتف *</label><input name="caller_phone" required placeholder="06 XX XX XX XX"></div>
-      <div><label>نوع المتصل</label><select name="caller_type">
-        <option>سونلغاز — وكالة تجارية</option><option>سونلغاز — مديرية التوزيع</option>
-        <option>مؤسسة عمومية</option><option>مؤسسة خاصة</option><option>زبون خاص / فرد</option><option>أخرى</option>
+      <div><label>جهة الطلب (المتصل)</label><select name="caller_type">
+        <optgroup label="مديريات التوزيع — سونلغاز">
+          <option>سونلغاز التوزيع — مديرية جسر قسنطينة</option><option>سونلغاز التوزيع — مديرية الحراش</option>
+          <option>سونلغاز التوزيع — مديرية سيدي عبد الله</option><option>سونلغاز التوزيع — مديرية الدار البيضاء</option>
+          <option>سونلغاز التوزيع — مديرية بولوغين</option><option>سونلغاز التوزيع — مديرية بلوزداد</option>
+        </optgroup>
+        <optgroup label="وكالات تجارية — تابعة لمديرية جسر قسنطينة">
+          <option>سونلغاز — وكالة تجارية براقي</option><option>سونلغاز — وكالة تجارية سيدي موسى</option>
+          <option>سونلغاز — وكالة تجارية جسر قسنطينة</option><option>سونلغاز — وكالة تجارية عين النعجة</option>
+        </optgroup>
+        <optgroup label="أخرى">
+          <option>مؤسسة عمومية</option><option>مؤسسة خاصة</option><option>زبون خاص / فرد</option><option>أخرى</option>
+        </optgroup>
       </select></div>
     </div>
   </div>
@@ -411,7 +435,7 @@ function vIntervDetail(iv){
       <div>تاريخ الطلب: <b>${esc(iv.date_asked||"—")}</b></div>
       <div>المتصل: <b>${esc(iv.caller_name||"—")}</b></div>
       <div>هاتف المتصل: <b>${esc(iv.caller_phone||"—")}</b></div>
-      <div>نوع المتصل: <b>${esc(iv.caller_type||"—")}</b></div>
+      <div>جهة الطلب: <b>${esc(iv.caller_type||"—")}</b></div>
       <div>التذكرة: <b>${esc(iv.ticket||"—")}</b></div>
       <div>نوع الخدمة: <b>${esc(iv.service_type||"—")}</b></div>
     </div>
@@ -655,6 +679,60 @@ function printFiche(ivid){
     <td style="border:none; text-align:center"><b>Le client</b><br><br>........................</td>
     <td style="border:none; text-align:center"><b>Le contrôleur</b><br><br>........................</td>
   </tr></table></div>`);
+}
+
+/* ============ Attachements (الأتاشمو والمطابقة) ============ */
+function ficheComplete(iv){
+  const miss = [];
+  if(!iv.caller_name) miss.push("اسم المتصل");
+  if(!iv.ticket) miss.push("رقم التيكي");
+  if(!iv.service_type) miss.push("نوع الخدمة");
+  const w = iv.workcard || {};
+  if(["done","at_controller","validated","invoiced"].includes(iv.status)){
+    if(!w.date_start) miss.push("تاريخ بداية الشغل");
+    if(!w.date_end) miss.push("تاريخ نهاية الشغل");
+    if(!w.intervenant_name) miss.push("اسم المتدخل");
+  }
+  return miss;
+}
+function vAttachements(){
+  const list = DB.interventions.slice().sort((a,b)=> (b.date_asked||"").localeCompare(a.date_asked||""));
+  const cards = list.map(iv=>{
+    const ht = intervTotal(iv, "qty_done");
+    const inv = iv.invoice_id? byId(DB.invoices, iv.invoice_id) : null;
+    const miss = ficheComplete(iv);
+    const invOk = !inv || Math.abs((+inv.ht) - ht) < 0.01;
+    const ok = miss.length === 0 && invOk;
+    return `<div class="card"><div class="row">
+      <div class="grow"><b>${esc(iv.ref)} — ${esc(iv.title)}</b> ${badge(iv.status)}<br>
+      <span class="mut">${esc(clientName(iv.client_id))} · أتاشمو HT: <b>${fmt(ht)} دج</b>${inv? ` · فاتورة ${esc(inv.number)}: <b>${fmt(inv.ht)} دج</b>` : " · لا فاتورة بعد"}</span><br>
+      ${ok? '<span class="pill ok">✅ مطابق — البطاقة ← الأتاشمو ← الفاتورة</span>' :
+        `<span class="pill warn">⚠️ ${miss.length? "معلومات ناقصة في البطاقة: " + miss.join("، ") : ""}${!invOk? " الفاتورة غير مطابقة للأتاشمو" : ""}</span>`}
+      </div>
+      <button class="btn sm blue" onclick="printAttachement(${iv.id})">🖨 الأتاشمو</button>
+      <button class="btn sm" onclick="OPEN_IV=${iv.id}; VIEW='interventions'; render()">فتح التدخل</button>
+    </div></div>`;
+  }).join("");
+  return `<div class="card"><h2>📋 الأتاشمو والمطابقة</h2>
+  <p class="mut">الأتاشمو يتولد مباشرة من بطاقة التدخل (نفس البنود والكميات)، والفاتورة تُبنى مطابقة للأتاشمو. أي نقص في البطاقة ولا اختلاف في المبالغ يظهر هنا كتنبيه.</p></div>
+  ${cards || '<div class="card"><div class="empty">لا توجد تدخلات بعد.</div></div>'}`;
+}
+
+/* ============ Marketing (مديرية التسويق) ============ */
+function vMarketing(){
+  return `<div class="card"><h2>📣 مديرية التسويق — ZIAMA GROUP</h2>
+  <p class="mut">روبوت التسويق مربوط بصفحة فيسبوك <b>ZIAMA GROUP GAZ-ELEC</b> (15,017 متابع) ويسوّق <b>كامل أشغال المؤسسة</b>: تصليحات الكهرباء (ترخيص نوع A)، الأسواق بالطلبية، الغاز والتركيبات، الصيانة الصناعية.</p>
+  <div class="kv">
+    <div>الصفحة: <b>ZIAMA GROUP GAZ-ELEC</b></div>
+    <div>الرابط: <b>facebook.com/people/ZIAMA-GROUP-GAZ-ELEC/61572036533839</b></div>
+    <div>الإيقاع: <b>3 منشورات / أسبوع (الاثنين · الأربعاء · السبت 09:00)</b></div>
+    <div>قاعدة النشر: <b>الروبوت يحضّر المسودة → موافقة مبدئية من المدير → نشر آلي في وقته</b></div>
+    <div>التكلفة: <b>0 دج</b> (إعلانات ممولة = قرار منفصل لكل مرة)</div>
+    <div>الهدف: <b>مؤسسات، مديريات سونلغاز، بلديات، صناعيون — B2B</b></div>
+  </div>
+  <h3>محاور المحتوى</h3>
+  <p>1) إنجازات ميدانية (تدخلات حقيقية من المنصة) · 2) التراخيص والاعتمادات (نوع A) · 3) الخدمات والقدرات (فرق، عتاد) · 4) الأسواق والصفقات · 5) التوظيف عند الحاجة.</p>
+  <p class="mut">المسودات توصل للمدير في واتساب للموافقة قبل النشر — نفس نظام منور ترافل.</p></div>`;
 }
 
 /* ============ Documents (الوثائق) ============ */
