@@ -393,12 +393,27 @@ function vDashboard(){
   const teamMembers = DB.teams.reduce((s,t)=>s+(+t.members||0),0);
   const activeTeamIds = new Set(iv.filter(i=>i.status!=="invoiced" && i.team_id).map(i=>i.team_id));
   const activeMembers = DB.teams.filter(t=>activeTeamIds.has(t.id)).reduce((s,t)=>s+(+t.members||0),0);
+  const alerts = [];
+  DB.contracts.forEach(ct => { const dd = Math.ceil((new Date(ct.end) - new Date(today())) / 86400000);
+    if(!isNaN(dd) && dd <= 30) alerts.push({ icon:"⏰", txt:`العقد ${ct.ref} ${dd < 0? "منتهي من " + (-dd) + " يوم" : "ينتهي في " + dd + " يوم"} (${ct.end})`, view:"contracts" }); });
+  (DB.stock||[]).filter(s => (+s.qty) <= (+s.min||0)).forEach(s => alerts.push({ icon:"⚠️", txt:`المخزون: «${s.name}» وصل للحد الأدنى — المتبقي ${fmtQ(s.qty)} ${esc(s.unit||"")}`, view:"stock" }));
+  custodyGroups().filter(g => g.rem < 0).forEach(g => { const it = byId(DB.stock, g.item_id), tm = byId(DB.teams, g.team_id);
+    alerts.push({ icon:"⚠️", txt:`عهدة بالناقص: «${it? it.name : "?"}» عند ${tm? tm.name : "?"}${g.holder? " / " + g.holder : ""} — ${fmtQ(g.rem)}`, view:"stock" }); });
+  if(atCtrl) alerts.push({ icon:"✍️", txt:`${atCtrl} تدخل عند المراقب يستنى التحقق`, view:"controller" });
+  const waitSign = iv.filter(i=>i.status==="validated" && !i.att_no).length;
+  if(waitSign) alerts.push({ icon:"🖊️", txt:`${waitSign} تدخل يستنى إمضاء المراقب على الأتاشمو`, view:"attachements" });
+  if(validated) alerts.push({ icon:"📋", txt:`${validated} تدخل واجد للفوترة — القيمة المنتظرة ${fmt(waitCA)} دج TTC`, view:"attachements" });
+  const newCount = iv.filter(i=>i.status==="new").length;
+  if(newCount) alerts.push({ icon:"🧰", txt:`${newCount} تدخل جديد في التجهيز — ما تبعث حتى لفرقة`, view:"interventions" });
+  const alertsHTML = `<div class="card" style="border:2px solid ${alerts.length? "#f5a623" : "#2e9e5b"}; padding:10px 14px"><h2 style="margin:0 0 6px">🔔 الإشعارات والتنبيهات ${alerts.length? `(${alerts.length})` : ""}</h2>
+  ${alerts.length? alerts.map(a=>`<div style="padding:3px 0; cursor:pointer" onclick="VIEW='${a.view}'; render()">${a.icon} ${esc(a.txt)}</div>`).join("") : '<div>✅ لا تنبيهات — كلش مليح.</div>'}</div>`;
   const recent = [...iv].slice(-8).reverse().map(i=>`
     <tr><td style="white-space:nowrap"><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td>
     <td>${badgeFor(i)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span><br><span style="white-space:nowrap"><button class="btn sm ghost" title="بطاقة التدخل" onclick="printFiche(${i.id})">🗂 البطاقة</button> <button class="btn sm ghost" title="الأتاشمو" onclick="printAttachement(${i.id})">📋 الأتاشمو</button> <button class="btn sm ghost" title="الفاتورة" onclick="printInvoiceOfInterv(${i.id})">🧾 الفاتورة</button></span></td>
     <td style="white-space:nowrap">${esc(i.sent_controller_at || (i.workcard? (i.workcard.date_end||"—") : "—"))}</td>
     <td style="white-space:nowrap;font-weight:700">${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
   return `
+  ${alertsHTML}
   <div class="grid">
     <div class="stat"><div class="n">${iv.length}</div><div class="l">مجموع التدخلات</div></div>
     <div class="stat"><div class="n">${pending}</div><div class="l">تدخلات جارية / جديدة</div></div>
