@@ -559,23 +559,21 @@ function printAttachement(ivid){
     const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
     if(!ls.length) return "";
     const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
-    return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
+    return `<p style="color:#00539B; font-size:15px; margin:14px 0 6px"><b>${label}</b></p><table><tr><th style="background:#00539B; color:#fff; border-color:#00539B">Article</th><th style="background:#00539B; color:#fff; border-color:#00539B">Description</th><th style="background:#00539B; color:#fff; border-color:#00539B">UN</th><th style="background:#00539B; color:#fff; border-color:#00539B">P.UN</th><th style="background:#00539B; color:#fff; border-color:#00539B">Qtité</th><th style="background:#00539B; color:#fff; border-color:#00539B">Montant</th></tr>${rows}
     <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
   };
   const cl = byId(DB.clients, iv.client_id) || {};
   const dfr = s => { const m = String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/); return m? m[3]+"/"+m[2]+"/"+m[1] : (s||""); };
   printDoc(`<div dir="ltr">
-  <div style="text-align:center; border-bottom:2px solid #333; padding-bottom:8px; margin-bottom:10px">
-    <div style="font-size:17px"><b>الشركة الجزائرية للكهرباء والغاز — التوزيع</b></div>
-    <div><b>Société Algérienne de l'Électricité et du Gaz — Distribution</b></div>
-    <div>${esc(cl.region||"")}</div>
+  <div style="text-align:center; border-bottom:3px solid #00539B; padding-bottom:8px; margin-bottom:10px; color:#00539B">
+    <div style="font-size:18px"><b>الشركة الجزائرية للكهرباء والغاز — التوزيع</b></div>
+    <div style="font-size:15px"><b>Société Algérienne de l'Électricité et du Gaz — Distribution</b></div>
+    <div style="color:#16283c">${esc(cl.region||"")}</div>
     <div style="font-size:16px"><b>${esc(cl.name||"")}</b></div>
-    <div>${esc(cl.agency||"")}</div>
+    <div style="color:#16283c">${esc(cl.agency||"")}</div>
   </div>
-  <div style="display:flex; justify-content:space-between; align-items:flex-end">
-    <div style="font-size:18px"><b><u>ATTACHEMENT N°</u></b> ............</div>
-    <div>Alger le <b>${dfr((iv.workcard||{}).date_end || iv.date_asked)}</b></div>
-  </div>
+  <div style="text-align:right">Alger le <b>${dfr((iv.workcard||{}).date_end || iv.date_asked)}</b></div>
+  <div style="text-align:center; font-size:19px; color:#00539B; margin:6px 0 4px"><b><u>ATTACHEMENT N°</u></b> <span style="color:#16283c">............</span></div>
   <div class="kv" style="direction:ltr; text-align:left; margin-top:10px">
     <div>Entreprise: <b>${esc(co.name||"")}</b></div>
     <div>REF marché à commande (dépannage): <b>${esc(c? c.ref:"—")}</b></div>
@@ -586,10 +584,10 @@ function printAttachement(ivid){
   </div>
   ${secTable("MEO","A- Mise en œuvre")}
   ${secTable("FOUR","B- Fourniture")}
-  <table style="margin-top:12px; width:50%; margin-left:auto">
-    <tr><td><b>MONTANT HT</b></td><td><b>${fmt(ht)}</b></td></tr>
-    <tr><td>TVA 19%</td><td>${fmt(tva)}</td></tr>
-    <tr><td><b>TOTAL TTC</b></td><td><b>${fmt(ht+tva)}</b></td></tr>
+  <table style="margin-top:12px; width:50%; margin-left:auto; border:2px solid #00539B">
+    <tr><td style="border-color:#00539B"><b>MONTANT HT</b></td><td style="border-color:#00539B"><b>${fmt(ht)}</b></td></tr>
+    <tr><td style="border-color:#00539B">TVA 19%</td><td style="border-color:#00539B">${fmt(tva)}</td></tr>
+    <tr><td style="border-color:#00539B; background:#e8f1fa"><b>TOTAL TTC</b></td><td style="border-color:#00539B; background:#e8f1fa"><b>${fmt(ht+tva)}</b></td></tr>
   </table>
   <table style="margin-top:30px; border:none"><tr style="border:none">
     <td style="border:none; text-align:center"><b>Directeur d'agence</b><br><br>........................</td>
