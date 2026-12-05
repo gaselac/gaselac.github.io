@@ -528,6 +528,9 @@ function vInterventions(){
     <div><label>الموقع / العنوان</label><input name="site"></div>
     <div><label>تاريخ الطلب</label><input name="date_asked" type="date" value="${today()}"></div>
     <div><label>رقم التذكرة (Ticket)</label><input name="ticket" placeholder="2864842"></div>
+    <div><label>📞 رقم هاتف الزبون</label><input name="client_phone" placeholder="06 XX XX XX XX"></div>
+    <div><label>🔢 رقم العداد (كهرباء / غاز)</label><input name="meter_no" placeholder="N° compteur"></div>
+    <div><label>🏷 Référence Client (مرجع الزبون)</label><input name="client_ref" placeholder="Réf. client"></div>
     <div><label>أمر الخدمة (Ordre de service N°)</label><input name="os_no"></div>
     <div><label>تاريخ الأمر (Date commande)</label><input type="date" name="os_date"></div>
     <div><label>الديستريكت (District — للغاز)</label><input name="district" placeholder="DRARIA"></div>
@@ -571,7 +574,7 @@ function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const
     team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
     caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:callerTypeOf(f), direction_id:f.get("caller_dir")||"", agency_name:f.get("caller_agency")||"",
     service_type:f.get("service_type")||"",
-    ticket:f.get("ticket")||"", os_no:f.get("os_no")||"", os_date:f.get("os_date")||"", district:f.get("district")||"", att_no:f.get("att_no")||"",
+    ticket:f.get("ticket")||"", client_phone:f.get("client_phone")||"", meter_no:f.get("meter_no")||"", client_ref:f.get("client_ref")||"", os_no:f.get("os_no")||"", os_date:f.get("os_date")||"", district:f.get("district")||"", att_no:f.get("att_no")||"",
     status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
     workcard:null, controller:null, invoice_id:null });
   OPEN_IV = id; saveDB(); render(); }
@@ -639,6 +642,9 @@ function vIntervDetail(iv){
         <div><label>تاريخ بداية الأشغال</label><input type="date" id="wc_start" value="${esc(wc.date_start||"")}"></div>
         <div><label>تاريخ نهاية الأشغال</label><input type="date" id="wc_end" value="${esc(wc.date_end||"")}"></div>
         <div><label>اسم المتدخل (المسؤول على التدخل)</label><input id="wc_interv" value="${esc(wc.intervenant_name||"")}" placeholder="الاسم"></div>
+      <div><label>📞 هاتف الزبون (من البطاقة الورقية)</label><input id="wc_client_phone" value="${esc(iv.client_phone||"")}"></div>
+      <div><label>🔢 رقم العداد (كهرباء / غاز)</label><input id="wc_meter_no" value="${esc(iv.meter_no||"")}"></div>
+      <div><label>🏷 Référence Client</label><input id="wc_client_ref" value="${esc(iv.client_ref||"")}"></div>
         <div><label>رقم المتدخل (هاتف)</label><input id="wc_interv_phone" value="${esc(wc.intervenant_phone||"")}" placeholder="06 XX XX XX XX"></div>
         <div><label>العمال المشاركون</label><input id="wc_workers" value="${esc(wc.workers||"")}" placeholder="الأسماء"></div>
       </div>
@@ -658,6 +664,9 @@ function saveWorkcard(ivid){
     intervenant_name:(document.getElementById("wc_interv")||{}).value||"", intervenant_phone:(document.getElementById("wc_interv_phone")||{}).value||"",
     workers:document.getElementById("wc_workers").value, description:document.getElementById("wc_desc").value,
     materials:document.getElementById("wc_mat").value };
+  iv.client_phone = (document.getElementById("wc_client_phone")||{}).value||"";
+  iv.meter_no = (document.getElementById("wc_meter_no")||{}).value||"";
+  iv.client_ref = (document.getElementById("wc_client_ref")||{}).value||"";
   iv.status = "at_controller"; iv.sent_controller_at = today(); saveDB(); render();
   alert("تم حفظ بطاقة العملية — التدخل الآن عند المراقب للتحقق.");
 }
@@ -952,6 +961,9 @@ function printFiche(ivid){
     <div>Début des travaux: <b>${blank(w.date_start)}</b></div>
     <div>Fin des travaux: <b>${blank(w.date_end)}</b></div>
     <div>Numéro du ticket: <b>${blank(iv.ticket)}</b></div>
+    <div>Téléphone du client (هاتف الزبون): <b>${blank(iv.client_phone)}</b></div>
+    <div>N° du compteur élec/gaz (رقم العداد): <b>${blank(iv.meter_no)}</b></div>
+    <div>Référence client (مرجع الزبون): <b>${blank(iv.client_ref)}</b></div>
     <div>Ordre de service: <b>${blank(iv.os_no)}</b></div>
     <div>Équipe: <b>${blank(t? t.name : "")}</b> · Intervenants: <b>${blank(w.workers)}</b></div>
   </div>
