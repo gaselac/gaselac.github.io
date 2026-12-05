@@ -240,6 +240,9 @@ const DIR_SEED = [
 ];
 function mergeDirections(){
   if(!Array.isArray(DB.directions)) DB.directions = [];
+  if(DB.seq.dir === undefined || isNaN(DB.seq.dir)) DB.seq.dir = 100;
+  const seenIds = new Set();
+  DB.directions.forEach(d => { if(d.id === undefined || d.id === null || isNaN(+d.id) || seenIds.has(String(d.id))) d.id = DB.seq.dir++; seenIds.add(String(d.id)); });
   DIR_SEED.forEach(s => {
     const ex = DB.directions.find(d => d.name_fr === s.name_fr);
     if(!ex){ DB.directions.push({ id: uid("dir"), name_ar: s.name_ar, name_fr: s.name_fr, districts: (s.districts||[]).map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })), agencies: s.agencies.map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })) }); return; }
@@ -317,10 +320,11 @@ const STATUS = {
   done:       {ar:"أُرسل الملف",           icon:"📤", cls:"b-done"},
   at_controller:{ar:"انتظار المراقب والمدير", icon:"✍️", cls:"b-controller"},
   returned:   {ar:"أرجعها المراقب",        icon:"↩️", cls:"b-returned"},
-  validated:  {ar:"انتظار الأتاشمو والفوترة", icon:"📋", cls:"b-validated"},
+  validated:  {ar:"انتظار إمضاء المراقب", icon:"🖊️", cls:"b-validated"},
   invoiced:   {ar:"تمت الفوترة",           icon:"🧾", cls:"b-invoiced"},
 };
 function badge(st){ const s=STATUS[st]||STATUS.new; return `<span class="badge ${s.cls}">${s.icon||""} ${s.ar}</span>`; }
+function badgeFor(iv){ if(iv && iv.status === "validated" && iv.att_no) return `<span class="badge b-validated">📋 انتظار الفوترة</span>`; return badge(iv? iv.status : "new"); }
 const WORK_CATS = { hfr:"أشغال الحفر والتربة", aer:"كهرباء — شبكات هوائية", sout:"كهرباء — شبكات تحتية وكابلات", brt:"برانشمون (ربط الزبائن)", gaz:"أشغال الغاز", autre:"أشغال أخرى" };
 function lineCat(l){ const s = ((l.designation||"") + " " + (l.code||"")).toLowerCase();
   if(/gaz|vanne|polyéthylène|tube pe|soudure pe|détente|coffret/.test(s)) return "gaz";
@@ -391,7 +395,7 @@ function vDashboard(){
   const activeMembers = DB.teams.filter(t=>activeTeamIds.has(t.id)).reduce((s,t)=>s+(+t.members||0),0);
   const recent = [...iv].slice(-8).reverse().map(i=>`
     <tr><td style="white-space:nowrap"><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td>
-    <td>${badge(i.status)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span><br><span style="white-space:nowrap"><button class="btn sm ghost" title="بطاقة التدخل" onclick="printFiche(${i.id})">🗂 البطاقة</button> <button class="btn sm ghost" title="الأتاشمو" onclick="printAttachement(${i.id})">📋 الأتاشمو</button> <button class="btn sm ghost" title="الفاتورة" onclick="printInvoiceOfInterv(${i.id})">🧾 الفاتورة</button></span></td>
+    <td>${badgeFor(i)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span><br><span style="white-space:nowrap"><button class="btn sm ghost" title="بطاقة التدخل" onclick="printFiche(${i.id})">🗂 البطاقة</button> <button class="btn sm ghost" title="الأتاشمو" onclick="printAttachement(${i.id})">📋 الأتاشمو</button> <button class="btn sm ghost" title="الفاتورة" onclick="printInvoiceOfInterv(${i.id})">🧾 الفاتورة</button></span></td>
     <td style="white-space:nowrap">${esc(i.sent_controller_at || (i.workcard? (i.workcard.date_end||"—") : "—"))}</td>
     <td style="white-space:nowrap;font-weight:700">${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
   return `
@@ -533,7 +537,7 @@ function vInterventions(){
   const teamOpts = DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
   const rows = [...DB.interventions].reverse().map(i=>`
     <tr id="ivRow${i.id}"><td style="white-space:nowrap;font-size:15px"><b>${esc(i.ref)}</b></td><td>${esc(i.title)}${i.workcard && (i.workcard.date_start || i.workcard.workers) ? `<br><span class="muted">🗂 بطاقة العملية: ${esc(i.workcard.date_start||"—")} ← ${esc(i.workcard.date_end||"—")} · العمال: ${esc(i.workcard.workers||"—")}</span>` : ""}</td><td>${esc(clientName(i.client_id))}</td><td>${esc(teamName(i.team_id))}</td>
-    <td style="white-space:nowrap">${esc(i.date_asked||"")}</td><td>${badge(i.status)}</td><td style="white-space:nowrap;font-weight:700">${fmt(intervTotal(i,"qty_done"))} دج</td>
+    <td style="white-space:nowrap">${esc(i.date_asked||"")}</td><td>${badgeFor(i)}</td><td style="white-space:nowrap;font-weight:700">${fmt(intervTotal(i,"qty_done"))} دج</td>
     <td style="white-space:nowrap"><button class="btn sm" onclick="openInterv(${i.id})">${OPEN_IV === i.id ? "📁 إغلاق الملف" : "📂 فتح الملف"}</button> <button class="btn sm alt" onclick="printFiche(${i.id})">🖨 بطاقة التدخل</button></td></tr>`).join("");
   let detail = "";
   if(OPEN_IV){ const iv = byId(DB.interventions, OPEN_IV); if(iv) detail = vIntervDetail(iv); }
@@ -666,7 +670,7 @@ function vIntervDetail(iv){
   if(iv.stock_done) actions += `<span class="mut">📦 المواد خُصمت من المخزون ✓</span>`;
   else if((iv.lines||[]).some(l => (l.section||"MEO")==="FOUR" && (+l.qty_done)>0)) actions += `<button class="btn ghost" onclick="manualDeduct(${iv.id})">📦 اخصم المواد من المخزون</button>`;
   const wc = iv.workcard || {};
-  return `<div class="card" id="ivDetail"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
+  return `<div class="card" id="ivDetail"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badgeFor(iv)}</h2>
     <div class="kv mb">
       <div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div>
       <div>العقد: <b>${esc(c? c.ref : "—")}</b></div>
@@ -734,7 +738,7 @@ function dispatchWA(ivid){
 /* ============ Controller ============ */
 function vController(){
   const queue = DB.interventions.filter(i=>i.status==="at_controller");
-  const cards = queue.map(iv=>`<div class="card"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
+  const cards = queue.map(iv=>`<div class="card"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badgeFor(iv)}</h2>
     <div class="kv mb"><div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div><div>الفرقة: <b>${esc(teamName(iv.team_id))}</b></div>
     <div>قيمة الأتاشمو: <b>${fmt(intervTotal(iv,"qty_done"))} دج</b></div></div>
     ${linesTable(iv, false)}
@@ -1104,7 +1108,7 @@ function vCards(){
     <span class="muted">${esc(clientName(iv.client_id))} · ${esc(iv.site||"")} · طلب: ${esc(iv.date_asked||"—")} · تذكرة: ${esc(iv.ticket||"—")}</span><br>
     <span class="muted">📞 المتصل: ${esc(iv.caller_name||"—")} · ${esc(iv.caller_phone||"")} · ${esc(iv.caller_type||"")}</span><br>
     <span class="muted">التنفيذ: ${esc(w.date_start||"—")} ← ${esc(w.date_end||"—")} · العمال: ${esc(w.workers||"—")}</span></div>
-    ${badge(iv.status)}
+    ${badgeFor(iv)}
     <button class="btn sm" onclick="openInterv(${iv.id})">✏ تعبئة البطاقة</button>
     <button class="btn sm alt" onclick="printFiche(${iv.id})">🖨 بطاقة التدخل</button>
   </div>`; }).join("")}
@@ -1176,6 +1180,76 @@ function ficheComplete(iv){
   }
   return miss;
 }
+
+/* ===== Attachement builder (استمارة إنشاء الأتاشمو) ===== */
+let ATTB = null;
+function attBuildStart(ivid){
+  const iv = byId(DB.interventions, ivid); if(!iv) return;
+  ATTB = { iv_id: iv.id, contract_id: iv.contract_id, removed: [],
+    picks: (iv.lines||[]).filter(l => (+l.qty_done) > 0).map(l => ({ code: l.code||"", designation: l.designation||"", unit: l.unit||"UN", price: +l.price||0, section: l.section||"MEO", qty: +l.qty_done, manual: false })) };
+  VIEW = "attachements"; render();
+}
+function attBuildContract(cid){ if(!ATTB) return; ATTB.contract_id = +cid; ATTB.picks = []; ATTB.removed = []; render(); }
+function attBuildAdd(){ const sel = document.getElementById("attb_line"); if(!sel || sel.value === "") return;
+  const c = byId(DB.contracts, ATTB.contract_id); const l = (c.lines||[])[+sel.value]; if(!l) return;
+  if(ATTB.picks.some(x => x.code === (l.code||"") && x.designation === l.designation && !x.manual)){ alert("هذه الأرتيكل مضافة أصلًا — عدّل الكمية في الجدول."); return; }
+  ATTB.picks.push({ code: l.code||"", designation: l.designation||"", unit: l.unit||"UN", price: +l.price||0, section: l.section||"MEO", qty: 1, manual: false }); render(); }
+function attBuildAddManual(){ const d = (document.getElementById("attb_m_des")||{}).value||""; if(!d.trim()){ alert("اكتب اسم الأرتيكل اليدوية أولًا."); return; }
+  ATTB.picks.push({ code: (document.getElementById("attb_m_code")||{}).value||"", designation: d, unit: (document.getElementById("attb_m_unit")||{}).value||"UN", price: +((document.getElementById("attb_m_price")||{}).value||0), section: (document.getElementById("attb_m_sec")||{}).value||"MEO", qty: 1, manual: true }); render(); }
+function attBuildQty(i, v){ if(!ATTB) return; ATTB.picks[i].qty = +v||0; render(); }
+function attBuildRemove(i){ if(!ATTB) return; const pk = ATTB.picks[i]; if(!pk.manual) ATTB.removed.push({ code: pk.code, designation: pk.designation }); ATTB.picks.splice(i, 1); render(); }
+function attBuildCancel(){ ATTB = null; render(); }
+function attBuildSave(){ if(!ATTB) return; const iv = byId(DB.interventions, ATTB.iv_id); const c = byId(DB.contracts, ATTB.contract_id); if(!iv || !c) return;
+  const picks = ATTB.picks.filter(x => (+x.qty) > 0);
+  if(!picks.length){ alert("الأتاشمو فارغة: زيد أرتيكل واحدة على الأقل بكمية أكبر من صفر."); return; }
+  picks.filter(x => x.manual).forEach(x => { if(!(c.lines||[]).some(l => l.designation === x.designation)){ if(!x.code) x.code = "M-" + (DB.seq.line = (DB.seq.line||1000) + 1); c.lines.push({ section: x.section, code: x.code, designation: x.designation, unit: x.unit, price: x.price }); } });
+  ATTB.removed.forEach(r => { const l = (iv.lines||[]).find(x => (x.code||"") === r.code && x.designation === r.designation); if(l) l.qty_done = 0; });
+  picks.forEach(x => { const l = (iv.lines||[]).find(y => (y.code||"") === (x.code||"") && y.designation === x.designation);
+    if(l){ l.qty_done = x.qty; l.price = x.price; l.section = x.section; }
+    else iv.lines.push({ section: x.section, code: x.code||"", designation: x.designation, unit: x.unit, price: x.price, qty_planned: 0, qty_done: x.qty }); });
+  if(iv.contract_id !== c.id){ iv.contract_id = c.id; iv.client_id = c.client_id; }
+  if(!iv.att_no) iv.att_no = nextAttNo(c.id);
+  iv.att_date = today();
+  if(["done","at_controller","returned"].includes(iv.status)) iv.status = "validated";
+  ATTB = null; saveDB(); render();
+  alert("✅ تم حفظ الأتاشمو رقم " + iv.att_no + " للتدخل " + iv.ref + "\nالمجموع TTC: " + fmt(Math.round(intervTotal(iv, "qty_done")*1.19*100)/100) + " دج\nاطبعها من زر «🖨 الأتاشمو الممضية»."); }
+function attBuildHTML(){
+  const ivs = DB.interventions.filter(i => i.status !== "invoiced");
+  if(!ATTB){
+    return `<div class="card"><h2>📋 إنشاء أتاشمو</h2>
+    <p class="mut">اختر التدخل — الاستمارة تجيب معلوماته وحدها (الزبون، المديرية، الوكالة، الديستريكت، التذكرة، أمر الخدمة)، ومن بعد تختار العقد (غاز ولا كهرباء) وتزيد الآرتيكل والكميات — والمبالغ تتحسب أوتوماتيكيًا.</p>
+    <div class="row"><div class="grow"><select id="attb_iv">${ivs.map(i=>`<option value="${i.id}">${esc(i.ref)} — ${esc(i.title)} (${esc(clientName(i.client_id))})</option>`).join("")}</select></div>
+    <button class="btn blue" onclick="attBuildStart(+document.getElementById('attb_iv').value)">📋 إنشاء أتاشمو</button></div></div>`;
+  }
+  const iv = byId(DB.interventions, ATTB.iv_id); const c = byId(DB.contracts, ATTB.contract_id);
+  const meo = ATTB.picks.filter(x=>x.section!=="FOUR").reduce((a,x)=>a + x.price*x.qty, 0);
+  const four = ATTB.picks.filter(x=>x.section==="FOUR").reduce((a,x)=>a + x.price*x.qty, 0);
+  const ht = Math.round((meo + four*1.15)*100)/100, tva = Math.round(ht*0.19*100)/100;
+  const lineOpts = (c? (c.lines||[]) : []).map((l,ix)=>`<option value="${ix}">[${esc(l.section||"MEO")}] ${esc(l.code||"")} — ${esc(l.designation)} (${fmt(l.price)} دج)</option>`).join("");
+  const rows = ATTB.picks.map((x,i)=>`<tr><td>${esc(x.code||"")}${x.manual? ' <span class="pill warn">يدوية → تتزاد في العقد</span>' : ""}</td><td>${esc(x.designation)}</td><td>${esc(x.section)}</td><td>${esc(x.unit)}</td><td>${fmt(x.price)}</td><td><input type="number" step="0.001" min="0" value="${x.qty}" style="width:90px" onchange="attBuildQty(${i}, this.value)"></td><td><b>${fmt(x.price*x.qty)}</b></td><td><button class="btn sm danger" onclick="attBuildRemove(${i})">✖</button></td></tr>`).join("");
+  return `<div class="card" style="border:2px solid #00539B"><h2>📋 استمارة إنشاء الأتاشمو — ${esc(iv.ref)}</h2>
+  <div class="kv">
+    <div>التدخل: <b>${esc(iv.title)}</b></div>
+    <div>الزبون: <b>${esc(clientName(iv.client_id))}</b></div>
+    <div>الجهة: <b>${esc(iv.caller_type||"—")}</b> · الوكالة: <b>${esc(iv.agency_name||"—")}</b></div>
+    <div>الديستريكت: <b>${esc(iv.district||"—")}</b> · التذكرة: <b>${esc(iv.ticket||"—")}</b></div>
+    <div>أمر الخدمة: <b>${esc(iv.os_no||"—")}</b> بتاريخ <b>${esc(iv.os_date||"—")}</b></div>
+    <div>رقم الأتاشمو: <b>${esc(iv.att_no||"يتولّد عند الحفظ")}</b></div>
+  </div>
+  <div class="row"><div class="grow"><label>العقد (غاز ولا كهرباء)</label><select onchange="attBuildContract(this.value)">${DB.contracts.map(cc=>`<option value="${cc.id}" ${cc.id===ATTB.contract_id? "selected" : ""}>${cc.type==="gaz"? "🔥 غاز" : "⚡ كهرباء"} — ${esc(cc.ref)} — ${esc(cc.title)}</option>`).join("")}</select></div></div>
+  <div class="row" style="margin-top:8px"><div class="grow"><label>آرتيكل من جدول أسعار العقد (${c? (c.lines||[]).length : 0} بند)</label><select id="attb_line">${lineOpts}</select></div>
+  <button class="btn blue" onclick="attBuildAdd()">+ زيادة للمختار</button></div>
+  <table style="margin-top:10px"><tr><th>الكود</th><th>الأرتيكل</th><th>القسم</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th>المبلغ</th><th></th></tr>${rows || '<tr><td colspan="8" class="mut">لا آرتيكل بعد — زيد من القائمة فوق ولا يدويًا تحت.</td></tr>'}</table>
+  <div class="row" style="margin-top:8px"><div><label>أرتيكل يدوية — الاسم</label><input id="attb_m_des" placeholder="اسم الأرتيكل الجديدة"></div>
+  <div><label>الكود</label><input id="attb_m_code" placeholder="اختياري"></div>
+  <div><label>الوحدة</label><input id="attb_m_unit" value="UN"></div>
+  <div><label>السعر (دج)</label><input id="attb_m_price" type="number" step="0.01" min="0"></div>
+  <div><label>القسم</label><select id="attb_m_sec"><option value="MEO">MEO</option><option value="FOUR">FOUR</option></select></div>
+  <button class="btn" onclick="attBuildAddManual()">+ أرتيكل يدوية (تتزاد في العقد عند الحفظ)</button></div>
+  <p style="margin-top:10px">MEO: <b>${fmt(meo)} دج</b> · Fourniture: <b>${fmt(four)} دج</b> (+15% = <b>${fmt(Math.round(four*1.15*100)/100)} دج</b>) · المجموع HT: <b>${fmt(ht)} دج</b> · TVA 19%: <b>${fmt(tva)} دج</b> · <span class="tot">TTC: ${fmt(ht+tva)} دج</span></p>
+  <div class="row"><button class="btn ok" onclick="attBuildSave()">💾 حفظ الأتاشمو</button><button class="btn ghost" onclick="attBuildCancel()">إلغاء</button></div></div>`;
+}
+
 function vAttachements(){
   const list = DB.interventions.slice().sort((a,b)=> (b.date_asked||"").localeCompare(a.date_asked||""));
   const cards = list.map(iv=>{
@@ -1185,12 +1259,13 @@ function vAttachements(){
     const invOk = !inv || Math.abs((+inv.total_ht) - ht) < 0.01;
     const ok = miss.length === 0 && invOk;
     return `<div class="card"><div class="row">
-      <div class="grow"><b>${esc(iv.ref)} — ${esc(iv.title)}</b> ${badge(iv.status)}<br>
+      <div class="grow"><b>${esc(iv.ref)} — ${esc(iv.title)}</b> ${badgeFor(iv)}<br>
       <span class="mut">${esc(clientName(iv.client_id))} · أتاشمو HT: <b>${fmt(ht)} دج</b>${inv? ` · فاتورة ${esc(inv.number)}: <b>${fmt(inv.total_ht)} دج</b>` : " · لا فاتورة بعد"}</span><br>
       ${ok? '<span class="pill ok">✅ مطابق — البطاقة ← الأتاشمو ← الفاتورة</span>' :
         `<span class="pill warn">⚠️ ${miss.length? "معلومات ناقصة في البطاقة: " + miss.join("، ") : ""}${!invOk? " الفاتورة غير مطابقة للأتاشمو" : ""}</span>`}
       </div>
-      <button class="btn sm blue" onclick="printAttachement(${iv.id})">🖨 الأتاشمو</button>
+      <button class="btn sm blue" onclick="printAttachement(${iv.id})">🖨 الأتاشمو الممضية</button>
+      <button class="btn sm amber" onclick="attBuildStart(${iv.id})">📋 إنشاء / تعديل الأتاشمو</button>
       <button class="btn sm" onclick="OPEN_IV=${iv.id}; VIEW='interventions'; render()">فتح التدخل</button>
     </div></div>`;
   }).join("");
@@ -1200,6 +1275,7 @@ function vAttachements(){
   <input type="file" id="attScanFile" accept="image/*,.pdf" style="display:none" onchange="importAttachementScan(this)">
   <span id="scanStatus" class="mut"></span></div>
   <p class="mut">ارفع صورة ولا PDF تاع أتاشمو موقّع — المنصة تقراه وتستخرج الرقم والديستريكت والأمر والبنود والكميات، وتنشئ التدخل واجدًا للمراجعة. القراءة تتم كي تكون متصل بالإنترنت.</p></div>
+  ${attBuildHTML()}
   ${cards || '<div class="card"><div class="empty">لا توجد تدخلات بعد.</div></div>'}`;
 }
 
