@@ -92,14 +92,11 @@ textarea{resize:vertical; min-height:64px}
   <button data-view="home" class="on">🏠 الرئيسية</button>
   <button data-view="dashboard">📊 لوحة القيادة</button>
   <button data-view="interventions">🛠 التدخلات</button>
-  <button data-view="attachements">📋 الأتاشمو</button>
-  <button data-view="documents">📁 الوثائق</button>
   <button data-view="marketing">📣 مديرية التسويق</button>
   <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
   <button data-view="accounting">🧾 المحاسبة والفواتير والمخزون</button>
   <button data-view="contracts">📄 مديرية العقود والصفقات العمومية</button>
   <button data-view="clients">🏢 المؤسسات</button>
-  <button data-view="teams">👷 الفرق</button>
   <button data-view="hr">👥 الموارد البشرية</button>
 </nav>
 
@@ -273,6 +270,8 @@ function mergeInvoices(){ let ch = false; (DB.invoices||[]).forEach(f => { if(!f
   if(ch) saveDB(); }
 mergeInvoices();
 function mergeExpenses(){ if(!Array.isArray(DB.expenses)) DB.expenses = []; }
+function mergeSuppliers(){ if(!Array.isArray(DB.suppliers)) DB.suppliers = []; }
+mergeSuppliers();
 mergeExpenses();
 function mergeContractTypes(){
   (DB.contracts||[]).forEach(c => { if(!c.type) c.type = /gaz/i.test((c.ref||"") + " " + (c.title||"")) ? "gaz" : "elec"; });
@@ -401,6 +400,8 @@ function render(){
   else if(VIEW==="contracts") app.innerHTML = vContracts();
   else if(VIEW==="clients") app.innerHTML = vClients();
   else if(VIEW==="teams") app.innerHTML = vTeams();
+  else if(VIEW==="field") app.innerHTML = vField();
+  else if(VIEW==="admin") app.innerHTML = vAdmin();
 }
 
 /* ============ Dashboard ============ */
@@ -411,7 +412,7 @@ function vHome(){
   const card = (icon, title, sub, view) => `<div class="card" style="text-align:center; cursor:pointer; padding:20px 10px" onclick="goView('${view}')">
     <div style="font-size:38px">${icon}</div><h2 style="margin:6px 0 2px">${title}</h2><p class="mut" style="margin:0">${sub}</p></div>`;
   return `<div class="card"><h2>🏢 SPA SU ZIAMA GROUP — اختر المديرية ولا المنصب</h2>
-  <p class="mut">كل أيقونة تفتح فضاء صاحبها: المدير يرى كلش، وكل مديرية تخدم في فضائها.</p></div>
+  <p class="mut">كل أيقونة تفتح فضاء صاحبها: المدير يرى كلش، وكل مديرية تخدم في فضائها — الأتاشمو داخل المحاسبة، والفرق والوثائق داخل فضاءات أصحابها.</p></div>
   <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px">
   ${card("👔","المدير","لوحة القيادة والمؤشرات والتنبيهات","dashboard")}
   ${card("🛠️","مدير الأشغال","التدخلات وبطاقات العمل","interventions")}
@@ -419,13 +420,11 @@ function vHome(){
   ${card("🧾","المحاسبة والفواتير والمخزون","الفواتير ومتابعة الدفع والمخزون والعهدة","accounting")}
   ${card("📄","مديرية العقود والصفقات العمومية","العقود وجداول الأسعار والوثائق","contracts")}
   ${card("👥","الموارد البشرية","ملفات الموظفين والتأمين","hr")}
+  ${card("🏢","الإدارة والسكرتارية","المعلومات وجدول الأشغال والاستمارات والموردين","admin")}
   </div>
   <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:12px">
-  ${card("📋","الأتاشمو","إنشاء وطباعة ومطابقة","attachements")}
   ${card("🔍","المراقب","طابور التحقق من البطاقات","controller")}
   ${card("🏢","المؤسسات","الزبائن والمديريات والوكالات","clients")}
-  ${card("👷","الفرق","الفرق والأعضاء والعهدة","teams")}
-  ${card("📁","الوثائق","مكتبة وثائق المؤسسة","documents")}
   </div>`;
 }
 
@@ -465,6 +464,11 @@ function vDashboard(){
     <td style="white-space:nowrap;font-weight:700">${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
   return `
   ${alertsHTML}
+  <div class="card"><h2>🔗 فضاءات داخلية</h2><div class="row">
+  <button class="btn blue" onclick="goView('field')">🧑‍🔧 مساحة الفرق الميدانية</button>
+  <button class="btn" onclick="goView('teams')">👷 الفرق والعهدة</button>
+  <button class="btn" onclick="goView('documents')">📁 مكتبة الوثائق</button>
+  <button class="btn" onclick="goView('attachements')">📋 الأتاشمو</button></div></div>
   <div class="grid">
     <div class="stat"><div class="n">${iv.length}</div><div class="l">مجموع التدخلات</div></div>
     <div class="stat"><div class="n">${pending}</div><div class="l">تدخلات جارية / جديدة</div></div>
@@ -574,7 +578,8 @@ function vContracts(){
       </div>` : `<p class="mut">📋 ${c.lines.length} بند سعر · 📁 ${(c.docs||[]).length} وثيقة — العقد مغلق، اضغط «📂 فتح العقد» لعرض جدول الأسعار والوثائق.</p>`}
     </div>`;}).join("");
   const clientOpts = DB.clients.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
-  return `<div class="card"><h2>إضافة عقد</h2>
+  return `<div class="card"><h2>📁 وثائق المديرية</h2><div class="row"><button class="btn blue" onclick="goView('documents')">📁 مكتبة وثائق المؤسسة</button></div></div>
+  <div class="card"><h2>إضافة عقد</h2>
   <form onsubmit="addContract(event)"><div class="row">
     <div><label>المؤسسة *</label><select name="client_id" required>${clientOpts}</select></div>
     <div><label>مرجع العقد *</label><input name="ref" required placeholder="مثال: عقد 05/2026"></div>
@@ -607,7 +612,21 @@ function vInterventions(){
     <td style="white-space:nowrap"><button class="btn sm" onclick="openInterv(${i.id})">${OPEN_IV === i.id ? "📁 إغلاق الملف" : "📂 فتح الملف"}</button> <button class="btn sm alt" onclick="printFiche(${i.id})">🖨 بطاقة التدخل</button></td></tr>`).join("");
   let detail = "";
   if(OPEN_IV){ const iv = byId(DB.interventions, OPEN_IV); if(iv) detail = vIntervDetail(iv); }
-  return `<div class="card"><h2>فتح تدخل جديد</h2>
+  return `<div class="card"><h2>🗂 كامل فضاءات المدير — داخل أيقونة مدير الأشغال</h2>
+  <div class="row"><button class="btn blue" onclick="goView('dashboard')">📊 لوحة القيادة</button>
+  <button class="btn" onclick="goView('accounting')">🧾 المحاسبة والفواتير والمخزون</button>
+  <button class="btn" onclick="goView('attachements')">📋 الأتاشمو</button>
+  <button class="btn" onclick="goView('contracts')">📄 العقود والصفقات</button>
+  <button class="btn" onclick="goView('marketing')">📣 التسويق</button>
+  <button class="btn" onclick="goView('hr')">👥 الموارد البشرية</button>
+  <button class="btn" onclick="goView('admin')">🏢 الإدارة والسكرتارية</button>
+  <button class="btn" onclick="goView('controller')">🔍 المراقب</button>
+  <button class="btn" onclick="goView('clients')">🏢 المؤسسات</button></div></div>
+  <div class="card"><h2>🧑‍🔧 الفرق والوثائق — داخل فضاء مدير الأشغال</h2>
+  <div class="row"><button class="btn blue" onclick="goView('field')">🧑‍🔧 مساحة الفرق الميدانية — تسجيل الأشغال والملاحظات والصور</button>
+  <button class="btn" onclick="goView('teams')">👷 الفرق والأعضاء والعهدة</button>
+  <button class="btn" onclick="goView('documents')">📁 مكتبة الوثائق</button></div></div>
+  <div class="card"><h2>فتح تدخل جديد</h2>
   <form onsubmit="addInterv(event)">
   <div style="background:#eef4fb;border:1px solid #c9dcf2;border-radius:10px;padding:10px 12px;margin-bottom:12px">
     <b>📞 بطاقة الاستقبال — معلومات المتصل (الطلب الوارد)</b>
@@ -731,12 +750,13 @@ function vIntervDetail(iv){
   if(iv.status==="validated" && !iv.invoice_id) actions += `<button class="btn amber" onclick="makeInvoice(${iv.id})">🧾 إنشاء فاتورة مطابقة</button>`;
   actions += `<button class="btn ghost" onclick="printFiche(${iv.id})">🗂 طباعة بطاقة التدخل</button>`;
   actions += `<button class="btn ghost" onclick="printAttachement(${iv.id})">📋 طباعة الأتاشمو</button>`;
-  actions += `<button class="btn blue" onclick="createAttachement(${iv.id})">📋 إنشاء الأتاشمو${iv.att_no? " — " + esc(iv.att_no) : ""}</button>`;
+  if(iv.status !== "invoiced") actions += `<button class="btn blue" onclick="createAttachement(${iv.id})">📋 إنشاء الأتاشمو${iv.att_no? " — " + esc(iv.att_no) : ""}</button>`;
   if(iv.invoice_id) actions += `<button class="btn ghost" onclick="VIEW='invoices'; render()">عرض الفاتورة</button>`;
   if(iv.stock_done) actions += `<span class="mut">📦 المواد خُصمت من المخزون ✓</span>`;
   else if((iv.lines||[]).some(l => (l.section||"MEO")==="FOUR" && (+l.qty_done)>0)) actions += `<button class="btn ghost" onclick="manualDeduct(${iv.id})">📦 اخصم المواد من المخزون</button>`;
   const wc = iv.workcard || {};
-  return `<div class="card" id="ivDetail"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badgeFor(iv)}</h2>
+  const locked = ["validated","invoiced"].includes(iv.status);
+  let _h = `<div class="card" id="ivDetail"><div class="row" style="margin-bottom:8px"><button class="btn blue" onclick="OPEN_IV=null; render()">↩ رجوع</button>${locked? '<span class="pill warn">🔒 هذا التدخل ' + (iv.status === "invoiced"? "مفوتر" : "أتاشموه جاهز") + ' — للعرض فقط، التعديل مغلق</span>' : ""}</div><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badgeFor(iv)}</h2>
     <div class="kv mb">
       <div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div>
       <div>العقد: <b>${esc(c? c.ref : "—")}</b></div>
@@ -778,6 +798,8 @@ function vIntervDetail(iv){
     <div class="flex mt">${actions}
       <button class="btn ghost" onclick="OPEN_IV=null; render()">إغلاق</button>
     </div></div>`;
+  if(locked){ _h = _h.replaceAll('<input id="wc_', '<input disabled id="wc_').replaceAll('<textarea id="wc_', '<textarea disabled id="wc_').replaceAll('<select id="wc_', '<select disabled id="wc_'); }
+  return _h;
 }
 function saveWorkcard(ivid){
   const iv = byId(DB.interventions, ivid);
@@ -838,6 +860,123 @@ function makeInvoice(ivid){
   iv.invoice_id = id; iv.status = "invoiced"; deductStock(iv); saveDB(); VIEW="invoices"; render();
 }
 
+/* ===== مساحة الفرق الميدانية (فضاء الفرق الميدانية) ===== */
+let FIELD_TEAM = "", FIELD_OPEN = null;
+function duePill(iv){
+  if(iv.status === "invoiced"){ const f = byId(DB.invoices, iv.invoice_id);
+    if(f && f.pay_status === "paid") return '<span class="pill ok">✅ المستحق مدفوع</span>';
+    if(f && f.pay_status === "returned") return '<span class="pill warn">↩️ الفاتورة راجعة</span>';
+    return '<span class="pill info">🧾 فاتورة صادرة — بانتظار الدفع</span>'; }
+  if(iv.status === "validated") return '<span class="pill warn">⏳ بانتظار الاستحقاق (الأتاشمو جاهز)</span>';
+  if(iv.status === "at_controller") return '<span class="pill info">✍️ عند المراقب</span>';
+  return '<span class="pill">🛠️ الأشغال جارية</span>';
+}
+function vField(){
+  const teams = DB.teams;
+  let list = [...DB.interventions].reverse();
+  if(FIELD_TEAM) list = list.filter(i => String(i.team_id) === String(FIELD_TEAM));
+  const cards = list.map(iv => `<div class="card" style="cursor:pointer" onclick="FIELD_OPEN=${iv.id}; render()">
+    <div class="row" style="justify-content:space-between"><b>${esc(iv.ref)} — ${esc(iv.title)}</b>${badgeFor(iv)}</div>
+    <div class="mut">🏢 ${esc(clientName(iv.client_id))} · 👷 ${esc(teamName(iv.team_id) || "بدون فرقة")} · 📅 ${esc(iv.date_asked || "")}</div>
+    <div class="row" style="justify-content:space-between"><span>المبلغ (TTC): <b>${fmt(Math.round(intervTotal(iv, "qty_done") * 1.19 * 100) / 100)} دج</b></span>${duePill(iv)}<span class="mut">📷 ${(iv.photos || []).length} صورة</span></div></div>`).join("");
+  let detail = "";
+  if(FIELD_OPEN){ const iv = byId(DB.interventions, FIELD_OPEN);
+    if(iv){ const lineRows = iv.lines.map((l, ix) => `<tr><td>${esc(l.code || "")}</td><td>${esc(l.designation)}</td><td>${esc(l.unit || "")}</td>
+      <td><input type="number" step="0.001" min="0" id="fq_${ix}" value="${+l.qty_done || 0}" style="width:90px"></td>
+      <td style="white-space:nowrap">${fmt((+l.qty_done || 0) * (+l.price || 0))} دج</td></tr>`).join("");
+      const photos = (iv.photos || []).map((ph, ix) => `<span style="position:relative; display:inline-block"><img src="${ph}" style="width:130px; height:97px; object-fit:cover; border-radius:8px"> <button class="btn sm danger" style="position:absolute; top:2px; inset-inline-end:2px" onclick="fieldDelPhoto(${iv.id}, ${ix})">✕</button></span>`).join(" ");
+      detail = `<div class="card" style="border:2px solid #0a7c8c"><h2>🧑‍🔧 ملف الفرقة — ${esc(iv.ref)} · ${esc(iv.title)}</h2>
+      <div class="kv"><div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div><div>الفرقة: <b>${esc(teamName(iv.team_id) || "—")}</b></div>
+      <div>المبلغ المستحق (TTC): <b>${fmt(Math.round(intervTotal(iv, "qty_done") * 1.19 * 100) / 100)} دج</b> ${duePill(iv)}</div></div>
+      <h3 style="margin:12px 0 6px">🛠️ الأشغال المنجزة (الكميات)</h3>
+      <div style="overflow-x:auto"><table><tr><th>الرمز</th><th>التعيين</th><th>الوحدة</th><th>الكمية المنجزة</th><th>المبلغ</th></tr>${lineRows}</table></div>
+      <div class="row" style="margin-top:8px"><button class="btn ok" onclick="fieldSaveLines(${iv.id})">💾 حفظ الأشغال المنجزة</button>
+      <button class="btn alt" onclick="printFiche(${iv.id})">🖨 بطاقة التدخل</button></div>
+      <h3 style="margin:14px 0 6px">📝 ملاحظات الفرقة</h3>
+      <textarea id="field_notes" rows="3" style="width:100%" placeholder="ملاحظات الفرقة على هذا التدخل…">${esc(iv.team_notes || "")}</textarea>
+      <div class="row" style="margin-top:6px"><button class="btn" onclick="fieldSaveNotes(${iv.id})">💾 حفظ الملاحظات</button></div>
+      <h3 style="margin:14px 0 6px">📷 صور التدخل (${(iv.photos || []).length}/6)</h3>
+      <div class="row">${photos || '<span class="mut">لا صور بعد.</span>'}</div>
+      <label class="btn sm" style="margin-top:8px">+ إضافة صورة<input type="file" accept="image/*" style="display:none" onchange="fieldAddPhoto(${iv.id}, this)"></label>
+      </div>`; } }
+  return `<div class="card"><h2>🧑‍🔧 مساحة الفرق الميدانية</h2>
+  <p class="mut">فضاء الفرق: تسجيل الأشغال المنجزة والملاحظات وصور التدخل، ومتابعة المبلغ المستحق حتى الاستحقاق.</p>
+  <div class="row"><button class="btn ${!FIELD_TEAM? "blue" : ""}" onclick="FIELD_TEAM=''; render()">كل الفرق</button>
+  ${teams.map(t => `<button class="btn ${String(FIELD_TEAM) === String(t.id)? "blue" : ""}" onclick="FIELD_TEAM='${t.id}'; render()">👷 ${esc(t.name)}</button>`).join("")}</div></div>
+  ${detail}${cards || '<div class="card">لا تدخلات لهذه الفرقة بعد.</div>'}`;
+}
+function fieldSaveLines(ivid){ const iv = byId(DB.interventions, ivid); if(!iv) return;
+  iv.lines.forEach((l, ix) => { const el = document.getElementById("fq_" + ix); if(el) l.qty_done = Math.max(0, +el.value || 0); });
+  if(iv.status === "dispatched" || iv.status === "new") iv.status = "in_progress";
+  saveDB(); render(); alert("تسجلت الأشغال المنجزة ✅"); }
+function fieldSaveNotes(ivid){ const iv = byId(DB.interventions, ivid); if(!iv) return;
+  iv.team_notes = document.getElementById("field_notes").value; saveDB(); render(); alert("تحفظت الملاحظات ✅"); }
+function fieldAddPhoto(ivid, input){ const iv = byId(DB.interventions, ivid); const file = input.files && input.files[0]; if(!iv || !file) return;
+  iv.photos = iv.photos || []; if(iv.photos.length >= 6){ alert("الحد الأقصى 6 صور للتدخل."); return; }
+  const img = new Image(); const url = URL.createObjectURL(file);
+  img.onload = () => { const max = 1100; const sc = Math.min(1, max / Math.max(img.width, img.height));
+    const cv = document.createElement("canvas"); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+    iv.photos.push(cv.toDataURL("image/jpeg", 0.72)); saveDB(); render(); };
+  img.src = url; }
+function fieldDelPhoto(ivid, ix){ const iv = byId(DB.interventions, ivid); if(!iv || !iv.photos) return;
+  if(!confirm("تحذف هذه الصورة؟")) return; iv.photos.splice(ix, 1); saveDB(); render(); }
+function printReturnDoc(tid, holder){
+  const gs = custodyGroups().filter(g => String(g.team_id) === String(tid) && (g.holder || "") === (holder || "") && g.rem !== 0);
+  const rows = gs.map((g, i) => { const it = byId(DB.stock, g.item_id) || {};
+    return `<tr><td>${i + 1}</td><td>${esc(it.name || "")}${it.brand? " (" + esc(it.brand) + ")" : ""}</td><td>${fmtQ(g.rem)} ${esc(it.unit || "")}</td><td></td><td></td></tr>`; }).join("");
+  printDoc(`${docHead("وثيقة استرجاع عتاد — Fiche de retour de matériel")}
+  <div class="kv"><div>التاريخ: <b>${today()}</b></div><div>الفرقة: <b>${esc(teamName(tid))}</b></div><div>المسترجِع منه (الموظف): <b>${esc(holder || "—")}</b></div></div>
+  <p>تُملأ هذه الوثيقة عند استرجاع العتاد من الموظف: تُدقَّق الكميات المسترجعة فعليًا وتُقارن بالمتبقي في العهدة، ثم تُعاد للمخزون المركزي.</p>
+  <table><tr><th>م</th><th>العتاد / المادة</th><th>المتبقي في العهدة</th><th>المسترجع فعليًا</th><th>ملاحظات (الحالة)</th></tr>${rows}</table>
+  <div class="sig"><div>المسلِّم (الموظف)<br><br>_______________</div><div>المستلم (المخزون)<br><br>_______________</div></div>`);
+}
+
+/* ===== الإدارة والسكرتارية ===== */
+function vAdmin(){
+  const iv = [...DB.interventions].reverse();
+  const worksRows = iv.map(i => `<tr><td style="white-space:nowrap"><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(teamName(i.team_id) || "—")}</td><td style="white-space:nowrap">${esc(i.date_asked || "")}</td><td>${badgeFor(i)}</td></tr>`).join("");
+  const formRows = iv.map(i => `<tr><td style="white-space:nowrap"><b>${esc(i.ref)}</b></td><td>${esc(i.ticket || "—")}</td><td>${esc(i.os_no || "—")}</td><td>${esc((i.workcard || {}).intervenant_name || i.intervenant_name || "—")}</td><td>${esc(i.att_no || "—")}</td><td style="white-space:nowrap"><button class="btn sm alt" onclick="printFiche(${i.id})">🖨 الاستمارة</button></td></tr>`).join("");
+  const supRows = (DB.suppliers || []).map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.specialty || "—")}</td><td style="white-space:nowrap">${esc(s.phone || "—")}</td><td>${esc(s.email || "—")}</td><td>${esc(s.notes || "")}</td>
+    <td style="white-space:nowrap">${s.phone? `<a class="btn sm" href="tel:${esc(s.phone)}">📞 اتصال</a> <a class="btn sm" style="background:#25D366; color:#fff" href="https://wa.me/${("213" + String(s.phone).replace(/\D/g, "").replace(/^213/, "").replace(/^0/, ""))}" target="_blank">💬 واتساب</a>` : ""} <button class="btn sm danger" onclick="delSupplier(${s.id})">🗑</button></td></tr>`).join("");
+  return `<div class="card"><h2>🏢 الإدارة والسكرتارية</h2>
+  <p class="mut">فضاء الإدارة: المعلومات العامة، جدول الأشغال، جدول استمارات التدخل، الأتاشمو، الفواتير، والاتصال مع الموردين.</p>
+  <div class="row"><button class="btn blue" onclick="document.getElementById('adm-info').scrollIntoView({behavior:'smooth'})">ℹ️ المعلومات</button>
+  <button class="btn blue" onclick="document.getElementById('adm-works').scrollIntoView({behavior:'smooth'})">📅 جدول الأشغال</button>
+  <button class="btn blue" onclick="document.getElementById('adm-forms').scrollIntoView({behavior:'smooth'})">🗂 استمارات التدخل</button>
+  <button class="btn blue" onclick="document.getElementById('adm-att').scrollIntoView({behavior:'smooth'})">📋 الأتاشمو</button>
+  <button class="btn blue" onclick="document.getElementById('adm-inv').scrollIntoView({behavior:'smooth'})">🧾 الفواتير</button>
+  <button class="btn blue" onclick="document.getElementById('adm-sup').scrollIntoView({behavior:'smooth'})">🚚 الموردون</button></div></div>
+  <div class="card" id="adm-info"><h2>ℹ️ المعلومات العامة</h2><div class="grid">
+    <div class="stat"><div class="n">${DB.interventions.length}</div><div class="l">تدخل</div></div>
+    <div class="stat"><div class="n">${DB.contracts.length}</div><div class="l">عقد</div></div>
+    <div class="stat"><div class="n">${DB.clients.length}</div><div class="l">مؤسسة / مديرية</div></div>
+    <div class="stat"><div class="n">${DB.teams.length}</div><div class="l">فرقة</div></div>
+    <div class="stat"><div class="n">${(DB.employees || []).length}</div><div class="l">موظف مسجل</div></div>
+    <div class="stat"><div class="n">${DB.invoices.length}</div><div class="l">فاتورة</div></div>
+  </div></div>
+  <div class="card" id="adm-works"><h2>📅 جدول الأشغال</h2><div style="overflow-x:auto"><table><tr><th>المرجع</th><th>التدخل</th><th>الفرقة</th><th>التاريخ</th><th>الحالة</th></tr>${worksRows || '<tr><td colspan="5">لا أشغال بعد.</td></tr>'}</table></div></div>
+  <div class="card" id="adm-forms"><h2>🗂 جدول استمارات التدخل</h2><div style="overflow-x:auto"><table><tr><th>المرجع</th><th>رقم التيكي</th><th>أمر الشغل</th><th>المتدخل</th><th>الأتاشمو</th><th></th></tr>${formRows || '<tr><td colspan="6">لا استمارات بعد.</td></tr>'}</table></div></div>
+  <div id="adm-att">${vAttachements()}</div>
+  <div id="adm-inv">${vInvoices()}</div>
+  <div class="card" id="adm-sup"><h2>🚚 الاتصال مع الموردين</h2>
+  <form onsubmit="addSupplier(event)"><div class="row">
+    <input id="sup_name" placeholder="اسم المورد *" required>
+    <input id="sup_spec" placeholder="التخصص / ماذا يورّد">
+    <input id="sup_phone" placeholder="الهاتف">
+    <input id="sup_email" placeholder="الإيميل">
+    <input id="sup_notes" placeholder="ملاحظات">
+    <button class="btn ok">+ إضافة مورد</button></div></form>
+  <div style="overflow-x:auto; margin-top:10px"><table><tr><th>المورد</th><th>التخصص</th><th>الهاتف</th><th>الإيميل</th><th>ملاحظات</th><th></th></tr>${supRows || '<tr><td colspan="6">لا موردين مسجلين بعد — زيدوهم من النموذج أعلاه.</td></tr>'}</table></div></div>`;
+}
+function addSupplier(ev){ ev.preventDefault();
+  DB.seq.sup = (DB.seq.sup || 900) + 1;
+  DB.suppliers.push({ id: DB.seq.sup, name: document.getElementById("sup_name").value.trim(),
+    specialty: document.getElementById("sup_spec").value.trim(), phone: document.getElementById("sup_phone").value.trim(),
+    email: document.getElementById("sup_email").value.trim(), notes: document.getElementById("sup_notes").value.trim() });
+  saveDB(); render(); }
+function delSupplier(id){ if(!confirm("تحذف هذا المورد؟")) return; DB.suppliers = DB.suppliers.filter(s => s.id !== id); saveDB(); render(); }
+
 /* ===== HR (الموارد البشرية) ===== */
 let OPEN_EMP = null;
 function empPhotoDownscale(file, cb){ if(!file){ cb(""); return; } const img = new Image(); const url = URL.createObjectURL(file);
@@ -897,7 +1036,10 @@ function vHR(){
     <div class="row" style="margin-top:8px"><button class="btn ok" onclick="saveEmployee(${em.id})">💾 حفظ التعديلات</button>
     <button class="btn ghost" onclick="OPEN_EMP=null; render()">إغلاق الملف</button>
     <button class="btn danger" onclick="delEmployee(${em.id})">🗑 حذف الموظف</button></div></div>`; }
-  return `<div class="card"><h2>👥 الموارد البشرية — إضافة موظف</h2>
+  return `<div class="card"><h2>🧑‍🔧 الفرق — داخل فضاء الموارد البشرية</h2>
+  <div class="row"><button class="btn blue" onclick="goView('field')">🧑‍🔧 مساحة الفرق الميدانية</button>
+  <button class="btn" onclick="goView('teams')">👷 الفرق والأعضاء والعهدة</button></div></div>
+  <div class="card"><h2>👥 الموارد البشرية — إضافة موظف</h2>
   <form onsubmit="addEmployee(event)"><div class="row">
     <div><label>الاسم الكامل *</label><input name="name" required></div>
     <div><label>المنصب</label><input name="poste" placeholder="تقني، سائق، مسؤول أشغال..."></div>
@@ -1009,7 +1151,10 @@ function vAccounting(){
   return `<div class="card"><h2>🧾 المحاسبة والفواتير والمخزون</h2>
   <div class="row"><button class="btn blue" onclick="document.getElementById('acc-invoices').scrollIntoView({behavior:'smooth'})">🧾 الفواتير ومتابعة الدفع</button>
   <button class="btn blue" onclick="document.getElementById('acc-expenses').scrollIntoView({behavior:'smooth'})">💸 المصاريف</button>
-  <button class="btn blue" onclick="document.getElementById('acc-stock').scrollIntoView({behavior:'smooth'})">📦 المخزون والعهدة</button></div></div>
+  <button class="btn blue" onclick="document.getElementById('acc-stock').scrollIntoView({behavior:'smooth'})">📦 المخزون والعهدة</button>
+  <button class="btn blue" onclick="document.getElementById('acc-att').scrollIntoView({behavior:'smooth'})">📋 الأتاشمو</button>
+  <button class="btn" onclick="goView('field')">🧑‍🔧 مساحة الفرق الميدانية</button></div></div>
+  <div id="acc-att">${vAttachements()}</div>
   <div id="acc-invoices">${vInvoices()}</div>
   <div id="acc-expenses">${vExpenses()}</div>
   <div id="acc-stock">${vStock()}</div>`;
@@ -1057,7 +1202,7 @@ function custodyRows(){
     const tm = byId(DB.teams, g.tid) || {};
     const waNum = String(tm.whatsapp || "").replace(/\D/g, "").replace(/^0/, "213");
     const waMsg = encodeURIComponent("سلام، بخصوص عهدة المخزون — " + (item.name || "") + ": المتبقي عندكم " + fmt(g.rem) + " " + (item.unit || "") + ". شكرًا.");
-    return `<tr><td><b>${esc(teamName(g.tid))}</b>${g.holder? `<br><span class="mut">👤 عند: ${esc(g.holder)}</span>` : ""}${waNum? `<br><a class="btn sm" style="background:#25D366;color:#fff;margin-top:4px" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank">💬 واتساب الفرقة</a>` : ""}</td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(g.given)}</td><td>${fmt(g.used)}</td><td>${fmt(g.back)}</td><td style="white-space:nowrap;font-weight:800;${g.rem < 0? "color:#c0392b" : ""}">${fmt(g.rem)} ${esc(item.unit || "")}</td><td style="white-space:nowrap">${g.rem > 0? `<button class="btn sm" onclick="stockReturn('${g.sid}','${g.tid}','${(g.holder || "").replace(/'/g, "")}')">↩ استرجاع</button> <button class="btn sm blue" onclick="printHandover('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة التسليم</button>` : "—"}</td></tr>`;
+    return `<tr><td><b>${esc(teamName(g.tid))}</b>${g.holder? `<br><span class="mut">👤 عند: ${esc(g.holder)}</span>` : ""}${waNum? `<br><a class="btn sm" style="background:#25D366;color:#fff;margin-top:4px" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank">💬 واتساب الفرقة</a>` : ""}</td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(g.given)}</td><td>${fmt(g.used)}</td><td>${fmt(g.back)}</td><td style="white-space:nowrap;font-weight:800;${g.rem < 0? "color:#c0392b" : ""}">${fmt(g.rem)} ${esc(item.unit || "")}</td><td style="white-space:nowrap">${g.rem > 0? `<button class="btn sm" onclick="stockReturn('${g.sid}','${g.tid}','${(g.holder || "").replace(/'/g, "")}')">↩ استرجاع</button> <button class="btn sm blue" onclick="printHandover('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة التسليم</button> <button class="btn sm" onclick="printReturnDoc('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة الاسترجاع</button>` : "—"}</td></tr>`;
   }).join("");
   return `<table><tr><th>الفرقة / المستلم</th><th>المادة</th><th>المحوّل لها</th><th>المستهلك في التدخلات</th><th>المسترجع</th><th>المتبقي في العهدة</th><th></th></tr>${rows}</table>`;
 }
@@ -1534,9 +1679,20 @@ function attBuildHTML(){
   <div class="row"><button class="btn ok" onclick="attBuildSave()">💾 حفظ الأتاشمو</button><button class="btn blue" onclick="attBuildSavePrint()">💾🖨 حفظ وطباعة الأتاشمو</button><button class="btn ghost" onclick="attBuildCancel()">إلغاء</button></div></div>`;
 }
 
+function attFileBtn(iv, kind, label){
+  const f = (iv.att_files || {})[kind];
+  return `<span style="display:inline-block; margin:2px 0">${f? `<span class="pill ok">✅ ${label}: ${esc(f.name)}</span> ${f.data? `<a class="btn sm alt" href="${f.data}" download="${esc(f.name)}">⬇ تنزيل</a>` : ""} <button class="btn sm ghost" onclick="document.getElementById('attf_${kind}_${iv.id}').click()">↻ تبديل</button>` : `<button class="btn sm alt" onclick="document.getElementById('attf_${kind}_${iv.id}').click()">${label}</button>`}<input type="file" id="attf_${kind}_${iv.id}" accept="image/*,.pdf" style="display:none" onchange="attFileUp(${iv.id},'${kind}',this)"></span>`;
+}
+function attFileUp(ivid, kind, input){
+  const file = input.files && input.files[0]; if(!file) return;
+  const iv = byId(DB.interventions, ivid); if(!iv) return;
+  iv.att_files = iv.att_files || {};
+  if(file.size < 900000){ const r = new FileReader(); r.onload = () => { iv.att_files[kind] = { name: file.name, data: r.result }; saveDB(); render(); }; r.readAsDataURL(file); }
+  else { iv.att_files[kind] = { name: file.name }; saveDB(); render(); alert("الملف كبير بزاف (>900KB) — تسجّل غير الاسم. صغّر الصورة ولا امسحها بسكان خفيف."); }
+}
 function vAttachements(){
   const list = DB.interventions.slice().sort((a,b)=> (b.date_asked||"").localeCompare(a.date_asked||""));
-  const cards = list.map(iv=>{
+  const cardOf = iv=>{
     const ht = intervTotal(iv, "qty_done");
     const inv = iv.invoice_id? byId(DB.invoices, iv.invoice_id) : null;
     const miss = ficheComplete(iv);
@@ -1551,9 +1707,15 @@ function vAttachements(){
       ${(iv.status === "validated" && iv.att_no && !iv.invoice_id)? `<button class="btn sm ok" onclick="makeInvoice(${iv.id})">🧾 إنشاء الفاتورة</button>` : ""}
       <button class="btn sm blue" onclick="printAttachement(${iv.id})">🖨 الأتاشمو الممضية</button>
       <button class="btn sm amber" onclick="attBuildStart(${iv.id})">📋 إنشاء / تعديل الأتاشمو</button>
-      <button class="btn sm" onclick="OPEN_IV=${iv.id}; VIEW='interventions'; render()">فتح التدخل</button>
+      <button class="btn sm" onclick="OPEN_IV=${iv.id}; render()">فتح التدخل</button>
+      <div style="flex-basis:100%"></div>
+      ${attFileBtn(iv, "original", "📎 تحميل الأتاشمو الأصلية")}
+      ${attFileBtn(iv, "signed", "✍️ تحميل الأتاشمو مع الإمضاء")}
     </div></div>`;
-  }).join("");
+  };
+  const withAtt = list.filter(i => i.att_no), pendingAtt = list.filter(i => !i.att_no);
+  const cards = (withAtt.length? `<h3 style="margin:14px 4px 6px">✅ الأتاشمو المنشأة (${withAtt.length})</h3>` + withAtt.map(cardOf).join("") : "")
+    + (pendingAtt.length? `<h3 style="margin:14px 4px 6px">⏳ بانتظار إنشاء الأتاشمو (${pendingAtt.length})</h3>` + pendingAtt.map(cardOf).join("") : "");
   return `<div class="card"><h2>📋 الأتاشمو والمطابقة</h2>
   <p class="mut">الأتاشمو يتولد مباشرة من بطاقة التدخل (نفس البنود والكميات)، والفاتورة تُبنى مطابقة للأتاشمو. أي نقص في البطاقة ولا اختلاف في المبالغ يظهر هنا كتنبيه.</p>
   <div class="row" style="margin-top:8px"><button class="btn blue" onclick="document.getElementById('attScanFile').click()">📥 استيراد أتاشمو من سكان (صورة / PDF)</button>
@@ -1561,7 +1723,8 @@ function vAttachements(){
   <span id="scanStatus" class="mut"></span></div>
   <p class="mut">ارفع صورة ولا PDF تاع أتاشمو موقّع — المنصة تقراه وتستخرج الرقم والديستريكت والأمر والبنود والكميات، وتنشئ التدخل واجدًا للمراجعة. القراءة تتم كي تكون متصل بالإنترنت.</p></div>
   ${attBuildHTML()}
-  ${cards || '<div class="card"><div class="empty">لا توجد تدخلات بعد.</div></div>'}`;
+  ${cards || '<div class="card"><div class="empty">لا توجد تدخلات بعد.</div></div>'}
+  ${OPEN_IV? (()=>{ const iv = byId(DB.interventions, OPEN_IV); return iv? vIntervDetail(iv) : ""; })() : ""}`;
 }
 
 /* ============ Marketing (مديرية التسويق) ============ */
