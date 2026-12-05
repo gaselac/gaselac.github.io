@@ -447,7 +447,7 @@ function vDashboard(){
   if(newCount) alerts.push({ icon:"🧰", txt:`${newCount} تدخل جديد في التجهيز — ما تبعث حتى لفرقة`, view:"interventions" });
   const alertsHTML = `<div class="card" style="border:2px solid ${alerts.length? "#f5a623" : "#2e9e5b"}; padding:10px 14px"><h2 style="margin:0 0 6px">🔔 الإشعارات والتنبيهات ${alerts.length? `(${alerts.length})` : ""}</h2>
   ${alerts.length? alerts.map(a=>`<div style="padding:3px 0; cursor:pointer" onclick="VIEW='${a.view}'; render()">${a.icon} ${esc(a.txt)}</div>`).join("") : '<div>✅ لا تنبيهات — كلش مليح.</div>'}</div>`;
-  const recent = [...iv].slice(-8).reverse().map(i=>`
+  const recent = [...iv].reverse().map(i=>`
     <tr><td style="white-space:nowrap"><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td>
     <td>${badgeFor(i)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span><br><span style="white-space:nowrap"><button class="btn sm ghost" title="بطاقة التدخل" onclick="printFiche(${i.id})">🗂 البطاقة</button> <button class="btn sm ghost" title="الأتاشمو" onclick="printAttachement(${i.id})">📋 الأتاشمو</button> <button class="btn sm ghost" title="الفاتورة" onclick="printInvoiceOfInterv(${i.id})">🧾 الفاتورة</button></span></td>
     <td style="white-space:nowrap">${esc(i.sent_controller_at || (i.workcard? (i.workcard.date_end||"—") : "—"))}</td>
@@ -1480,7 +1480,7 @@ function attBuildSaveCore(andPrint){ if(!ATTB) return; const iv = byId(DB.interv
   if(iv.contract_id !== c.id){ iv.contract_id = c.id; iv.client_id = c.client_id; }
   if(!iv.att_no) iv.att_no = nextAttNo(c.id);
   iv.att_date = today();
-  if(["done","at_controller","returned"].includes(iv.status)) iv.status = "validated";
+  if(iv.status !== "invoiced") iv.status = "validated";
   const savedIvId = iv.id, savedNo = iv.att_no, savedRef = iv.ref, savedTTC = fmt(Math.round(intervTotal(iv, "qty_done")*1.19*100)/100);
   ATTB = null; saveDB(); render();
   if(andPrint){ printAttachement(savedIvId); } else alert("✅ تم حفظ الأتاشمو رقم " + savedNo + " للتدخل " + savedRef + "\nالمجموع TTC: " + savedTTC + " دج\nاطبعها من زر «🖨 الأتاشمو الممضية»."); }
@@ -1537,6 +1537,7 @@ function vAttachements(){
       ${ok? '<span class="pill ok">✅ مطابق — البطاقة ← الأتاشمو ← الفاتورة</span>' :
         `<span class="pill warn">⚠️ ${miss.length? "معلومات ناقصة في البطاقة: " + miss.join("، ") : ""}${!invOk? " الفاتورة غير مطابقة للأتاشمو" : ""}</span>`}
       </div>
+      ${(iv.status === "validated" && iv.att_no && !iv.invoice_id)? `<button class="btn sm ok" onclick="makeInvoice(${iv.id})">🧾 إنشاء الفاتورة</button>` : ""}
       <button class="btn sm blue" onclick="printAttachement(${iv.id})">🖨 الأتاشمو الممضية</button>
       <button class="btn sm amber" onclick="attBuildStart(${iv.id})">📋 إنشاء / تعديل الأتاشمو</button>
       <button class="btn sm" onclick="OPEN_IV=${iv.id}; VIEW='interventions'; render()">فتح التدخل</button>
