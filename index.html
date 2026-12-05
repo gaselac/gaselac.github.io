@@ -89,7 +89,6 @@ textarea{resize:vertical; min-height:64px}
 <nav id="mainNav">
   <button data-view="dashboard" class="on">🏠 لوحة القيادة</button>
   <button data-view="interventions">🛠 التدخلات</button>
-  <button data-view="cards">🗂 بطاقات التدخل</button>
   <button data-view="attachements">📋 الأتاشمو</button>
   <button data-view="documents">📁 الوثائق</button>
   <button data-view="marketing">📣 مديرية التسويق</button>
@@ -214,7 +213,6 @@ function render(){
   const app = document.getElementById("app");
   if(VIEW==="dashboard") app.innerHTML = vDashboard();
   else if(VIEW==="interventions") app.innerHTML = vInterventions();
-  else if(VIEW==="cards") app.innerHTML = vCards();
   else if(VIEW==="attachements") app.innerHTML = vAttachements();
   else if(VIEW==="documents") app.innerHTML = vDocuments();
   else if(VIEW==="marketing") app.innerHTML = vMarketing();
@@ -340,9 +338,9 @@ function vInterventions(){
   const contractOpts = DB.contracts.map(c=>`<option value="${c.id}">${esc(c.ref)} — ${esc(clientName(c.client_id))}</option>`).join("");
   const teamOpts = DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
   const rows = [...DB.interventions].reverse().map(i=>`
-    <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td><td>${esc(teamName(i.team_id))}</td>
+    <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}${i.workcard && (i.workcard.date_start || i.workcard.workers) ? `<br><span class="muted">🗂 بطاقة العملية: ${esc(i.workcard.date_start||"—")} ← ${esc(i.workcard.date_end||"—")} · العمال: ${esc(i.workcard.workers||"—")}</span>` : ""}</td><td>${esc(clientName(i.client_id))}</td><td>${esc(teamName(i.team_id))}</td>
     <td>${esc(i.date_asked||"")}</td><td>${badge(i.status)}</td><td>${fmt(intervTotal(i,"qty_done"))} دج</td>
-    <td><button class="btn sm" onclick="OPEN_IV=${i.id}; render()">فتح</button></td></tr>`).join("");
+    <td style="white-space:nowrap"><button class="btn sm" onclick="OPEN_IV=${i.id}; render()">فتح / تعبئة البطاقة</button> <button class="btn sm alt" onclick="printFiche(${i.id})">🖨 بطاقة التدخل</button></td></tr>`).join("");
   let detail = "";
   if(OPEN_IV){ const iv = byId(DB.interventions, OPEN_IV); if(iv) detail = vIntervDetail(iv); }
   return `<div class="card"><h2>فتح تدخل جديد</h2>
