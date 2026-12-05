@@ -615,6 +615,7 @@ function vIntervDetail(iv){
   if(iv.status==="validated" && !iv.invoice_id) actions += `<button class="btn amber" onclick="makeInvoice(${iv.id})">🧾 إنشاء فاتورة مطابقة</button>`;
   actions += `<button class="btn ghost" onclick="printFiche(${iv.id})">🗂 طباعة بطاقة التدخل</button>`;
   actions += `<button class="btn ghost" onclick="printAttachement(${iv.id})">📋 طباعة الأتاشمو</button>`;
+  actions += `<button class="btn blue" onclick="createAttachement(${iv.id})">📋 إنشاء الأتاشمو${iv.att_no? " — " + esc(iv.att_no) : ""}</button>`;
   if(iv.invoice_id) actions += `<button class="btn ghost" onclick="VIEW='invoices'; render()">عرض الفاتورة</button>`;
   if(iv.stock_done) actions += `<span class="mut">📦 المواد خُصمت من المخزون ✓</span>`;
   else if((iv.lines||[]).some(l => (l.section||"MEO")==="FOUR" && (+l.qty_done)>0)) actions += `<button class="btn ghost" onclick="manualDeduct(${iv.id})">📦 اخصم المواد من المخزون</button>`;
@@ -631,6 +632,7 @@ function vIntervDetail(iv){
       <div>جهة الطلب: <b>${esc(iv.caller_type||"—")}</b></div>
       <div>التذكرة: <b>${esc(iv.ticket||"—")}</b></div>
       <div>نوع الخدمة: <b>${esc(iv.service_type||"—")}</b></div>
+      ${iv.att_no? `<div>رقم الأتاشمو: <b>${esc(iv.att_no)}</b></div><div>تاريخ الأتاشمو: <b>${esc(iv.att_date||"—")}</b></div>` : ""}
     </div>
     <h2>الأتاشمو — بنود الأسعار الوحدوية</h2>
     ${editable && c? `<div class="row mb" style="background:#eef4fb;border:1px solid #c9dcf2;border-radius:10px;padding:10px 12px">
@@ -902,6 +904,24 @@ function printAttachementGaz(iv, c, cl, co){
     <td style="border:none; width:33%"><b><u>Responsable d'intervention</u></b><br><br>Nom : ${esc(iv.intervenant_name||"")}<br><br><br>Signature :</td>
     <td style="border:none; width:33%"><b><u>Entreprise</u></b><br><br>Nom : <b>${esc(co.name||"")}</b><br><br><br>Signature :</td>
   </tr></table></div>`);
+}
+function nextAttNo(contract_id){
+  const year = String(new Date().getFullYear());
+  let max = 0;
+  DB.interventions.filter(i => i.contract_id === contract_id && i.att_no).forEach(i => {
+    const m = String(i.att_no).match(/^(\d+)\/(\d{4})$/);
+    if(m && m[2] === year) max = Math.max(max, +m[1]);
+  });
+  return (max + 1) + "/" + year;
+}
+function createAttachement(ivid){
+  const iv = byId(DB.interventions, ivid); if(!iv) return;
+  const done = (iv.lines || []).filter(l => (+l.qty_done) > 0);
+  if(!done.length){ alert("الأتاشمو فارغة: زيد بنود من جدول أسعار العقد وحدّد الكميات المنجزة أولاً (في جدول البنود اللي فوق)."); return; }
+  if(!iv.att_no) iv.att_no = nextAttNo(iv.contract_id);
+  if(!iv.att_date) iv.att_date = today();
+  saveDB(); render();
+  alert("✅ تم إنشاء الأتاشمو رقم " + iv.att_no + " للتدخل " + iv.ref + "\nالبنود المنجزة: " + done.length + " — المجموع HT: " + fmt(intervTotal(iv, "qty_done")) + " دج\nدير «📋 طباعة الأتاشمو» باش تخرج الوثيقة.");
 }
 function printAttachement(ivid){
   const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); const co = DB.company || {};
