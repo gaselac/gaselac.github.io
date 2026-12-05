@@ -173,7 +173,6 @@ function mergeRealCases(){
 }
 mergeRealCases();
 mergeStock();
-mergeDirections();
 function loadDB(){
   try{ const d = JSON.parse(localStorage.getItem(DB_KEY)); if(d && d.interventions) return d; }catch(e){}
   return seedDB();
@@ -238,6 +237,7 @@ function mergeDirections(){
   if(!Array.isArray(DB.directions)) DB.directions = [];
   DIR_SEED.forEach(s => { if(!DB.directions.some(d => d.name_fr === s.name_fr)) DB.directions.push({ id: uid("dir"), name_ar: s.name_ar, name_fr: s.name_fr, agencies: s.agencies.map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })) }); });
 }
+mergeDirections();
 function mergeStock(){
   if(!DB.stock){ DB.stock = [ {id:1, name:"Cable", unit:"UN", qty:0, min:0, price:0}, {id:2, name:"Connecteur", unit:"UN", qty:0, min:0, price:0}, {id:3, name:"Pince dengrage", unit:"UN", qty:0, min:0, price:0} ]; }
   if(!DB.stock_moves) DB.stock_moves = [];
