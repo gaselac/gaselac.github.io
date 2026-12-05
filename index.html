@@ -701,11 +701,11 @@ function vAttachements(){
     const ht = intervTotal(iv, "qty_done");
     const inv = iv.invoice_id? byId(DB.invoices, iv.invoice_id) : null;
     const miss = ficheComplete(iv);
-    const invOk = !inv || Math.abs((+inv.ht) - ht) < 0.01;
+    const invOk = !inv || Math.abs((+inv.total_ht) - ht) < 0.01;
     const ok = miss.length === 0 && invOk;
     return `<div class="card"><div class="row">
       <div class="grow"><b>${esc(iv.ref)} — ${esc(iv.title)}</b> ${badge(iv.status)}<br>
-      <span class="mut">${esc(clientName(iv.client_id))} · أتاشمو HT: <b>${fmt(ht)} دج</b>${inv? ` · فاتورة ${esc(inv.number)}: <b>${fmt(inv.ht)} دج</b>` : " · لا فاتورة بعد"}</span><br>
+      <span class="mut">${esc(clientName(iv.client_id))} · أتاشمو HT: <b>${fmt(ht)} دج</b>${inv? ` · فاتورة ${esc(inv.number)}: <b>${fmt(inv.total_ht)} دج</b>` : " · لا فاتورة بعد"}</span><br>
       ${ok? '<span class="pill ok">✅ مطابق — البطاقة ← الأتاشمو ← الفاتورة</span>' :
         `<span class="pill warn">⚠️ ${miss.length? "معلومات ناقصة في البطاقة: " + miss.join("، ") : ""}${!invOk? " الفاتورة غير مطابقة للأتاشمو" : ""}</span>`}
       </div>
