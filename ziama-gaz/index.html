@@ -29,7 +29,7 @@ nav{display:flex; gap:6px; flex-wrap:wrap; padding:12px 20px 0}
 nav button{border:1px solid var(--line); background:#fff; color:var(--ink); padding:9px 16px; border-radius:999px; cursor:pointer; font-size:14px; font-weight:600}
 nav button.on{background:var(--navy); color:#fff; border-color:var(--navy)}
 nav button .cnt{background:var(--amber); color:#231a00; border-radius:999px; padding:0 7px; font-size:12px; margin-inline-start:5px}
-main{padding:16px 20px 40px; max-width:1240px; margin:0 auto}
+main{padding:16px 20px 40px; max-width:1560px; margin:0 auto}
 .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px}
 .stat{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px}
 .stat .n{font-size:30px; font-weight:800; color:var(--navy)}
@@ -80,7 +80,7 @@ textarea{resize:vertical; min-height:64px}
     <p>منصة تسيير تدخلات الغاز — صيانة وتركيب وديباناج</p>
   </div>
   <div class="spacer"></div>
-  <button class="hdr-btn" id="btnInstall" style="display:none">📥 تثبيت على المكتب</button>
+  <button class="hdr-btn" id="btnInstall">📥 تنزيل التطبيق</button>
   <a class="hdr-btn" href="https://gaselac.github.io/" style="text-decoration:none;display:inline-block">🏢 الشركات</a>
   <button class="hdr-btn" onclick="lockNow()">🚪 تسجيل الخروج</button>
   <button class="hdr-btn" onclick="exportDB()">⬇ تصدير البيانات</button>
@@ -822,7 +822,7 @@ function addContractDoc(cid, input){
 function delContractDoc(cid, ix){ const c = byId(DB.contracts, cid); if(!c || !c.docs) return; c.docs.splice(ix,1); saveDB(); render(); }
 let _deferredInstall = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _deferredInstall = e; const b = document.getElementById("btnInstall"); if(b) b.style.display = ""; });
-document.getElementById("btnInstall").addEventListener("click", async () => { if(_deferredInstall){ _deferredInstall.prompt(); await _deferredInstall.userChoice; _deferredInstall = null; document.getElementById("btnInstall").style.display = "none"; } });
+document.getElementById("btnInstall").addEventListener("click", async () => { if(_deferredInstall){ _deferredInstall.prompt(); await _deferredInstall.userChoice; _deferredInstall = null; } else { alert("لتثبيت التطبيق على هذا الجهاز:\n\n• في الحاسوب (Chrome): اضغط على النقاط الثلاث ⋮ أعلى المتصفح ← «Diffuser, enregistrer et partager» ← «Installer la page en tant qu'application».\n• في الهاتف (Chrome): اضغط على النقاط الثلاث ⋮ ← «Ajouter à l'écran d'accueil» / «تثبيت التطبيق»."); } });
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 </script>
 </body>
