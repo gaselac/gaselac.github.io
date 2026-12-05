@@ -404,6 +404,8 @@ function render(){
   else if(VIEW==="field") app.innerHTML = vField();
   else if(VIEW==="admin") app.innerHTML = vAdmin();
   if(VIEW !== "home") app.innerHTML = `<div style="margin-bottom:10px"><button class="btn alt" onclick="goBack()">↩ رجوع${HIST_STACK.length? " — للصفحة اللي كنت فيها" : " — للرئيسية"}</button></div>` + app.innerHTML;
+  const ga = globalAlerts();
+  if(ga.length) app.innerHTML = `<div style="background:#fdf3e7; border:2px solid #e67e22; border-radius:10px; padding:8px 12px; margin-bottom:10px; cursor:pointer" onclick="goView('dashboard')"><b>🔔 تنبيهات (${ga.length}):</b> ${ga.slice(0,3).map(a=> esc(a.icon + " " + a.txt)).join(" · ")}${ga.length > 3? ` · <u>+${ga.length - 3} أخرى — اضغط لعرض الكل في لوحة القيادة</u>` : ""}</div>` + app.innerHTML;
 }
 
 /* ============ Dashboard ============ */
@@ -432,6 +434,28 @@ function vHome(){
   </div>`;
 }
 
+function globalAlerts(){
+  const iv = DB.interventions; const alerts = [];
+  DB.contracts.forEach(ct => { const dd = Math.ceil((new Date(ct.end) - new Date(today())) / 86400000);
+    if(!isNaN(dd) && dd <= 30) alerts.push({ icon:"⏰", txt:`العقد ${ct.ref} ${dd < 0? "منتهي من " + (-dd) + " يوم" : "ينتهي في " + dd + " يوم"} (${ct.end})`, view:"contracts" }); });
+  (DB.documents||[]).forEach(d => { if(!d.expires) return; const dd = Math.ceil((new Date(d.expires) - new Date(today())) / 86400000);
+    if(!isNaN(dd) && dd <= 20) alerts.push({ icon:"📄", txt:`الوثيقة «${d.name}» ${dd < 0? "انتهت صلاحيتها من " + (-dd) + " يوم" : "تنتهي صلاحيتها في " + dd + " يوم"} (${d.expires})`, view:"documents" }); });
+  (DB.stock||[]).filter(s => (+s.qty) <= (+s.min||0)).forEach(s => alerts.push({ icon:"⚠️", txt:`المخزون: «${s.name}» وصل للحد الأدنى — المتبقي ${fmtQ(s.qty)} ${esc(s.unit||"")}`, view:"accounting" }));
+  custodyGroups().filter(g => g.rem < 0).forEach(g => { const it = byId(DB.stock, g.sid);
+    alerts.push({ icon:"⚠️", txt:`عهدة بالناقص: «${it? it.name : "?"}» عند ${teamName(g.tid) || "?"}${g.holder? " / " + g.holder : ""} — ${fmtQ(g.rem)}`, view:"accounting" }); });
+  const atCtrl = iv.filter(i=>i.status==="at_controller").length;
+  if(atCtrl) alerts.push({ icon:"✍️", txt:`${atCtrl} تدخل عند المراقب يستنى التحقق`, view:"controller" });
+  const waitSign = iv.filter(i=>i.status==="validated" && !i.att_no).length;
+  if(waitSign) alerts.push({ icon:"🖊️", txt:`${waitSign} تدخل يستنى إمضاء المراقب على الأتاشمو`, view:"accounting" });
+  const validated = iv.filter(i=>i.status==="validated").length;
+  if(validated) alerts.push({ icon:"📋", txt:`${validated} تدخل واجد للفوترة`, view:"accounting" });
+  (DB.employees||[]).filter(em => em.insurance_status === "stopped").forEach(em => alerts.push({ icon:"🛡️", txt:`تأمين متوقف: الموظف «${em.name}» — جدّد التأمين`, view:"hr" }));
+  const newCount = iv.filter(i=>i.status==="new").length;
+  if(newCount) alerts.push({ icon:"🧰", txt:`${newCount} تدخل جديد في التجهيز — ما تبعث حتى لفرقة`, view:"interventions" });
+  (DB.tenders||[]).forEach(t => { if(!t.deadline) return; const dd = Math.ceil((new Date(t.deadline) - new Date(today())) / 86400000);
+    if(!isNaN(dd) && dd >= 0 && dd <= 7) alerts.push({ icon:"📑", txt:`صفقة «${t.title}» — آخر أجل في ${dd} يوم (${t.deadline})`, view:"contracts" }); });
+  return alerts;
+}
 function vDashboard(){
   const iv = DB.interventions;
   const invTotal = DB.invoices.reduce((a,x)=>a+(+x.total_ttc||0),0);
@@ -446,19 +470,7 @@ function vDashboard(){
   const teamMembers = DB.teams.reduce((s,t)=>s+(+t.members||0),0);
   const activeTeamIds = new Set(iv.filter(i=>i.status!=="invoiced" && i.team_id).map(i=>i.team_id));
   const activeMembers = DB.teams.filter(t=>activeTeamIds.has(t.id)).reduce((s,t)=>s+(+t.members||0),0);
-  const alerts = [];
-  DB.contracts.forEach(ct => { const dd = Math.ceil((new Date(ct.end) - new Date(today())) / 86400000);
-    if(!isNaN(dd) && dd <= 30) alerts.push({ icon:"⏰", txt:`العقد ${ct.ref} ${dd < 0? "منتهي من " + (-dd) + " يوم" : "ينتهي في " + dd + " يوم"} (${ct.end})`, view:"contracts" }); });
-  (DB.stock||[]).filter(s => (+s.qty) <= (+s.min||0)).forEach(s => alerts.push({ icon:"⚠️", txt:`المخزون: «${s.name}» وصل للحد الأدنى — المتبقي ${fmtQ(s.qty)} ${esc(s.unit||"")}`, view:"stock" }));
-  custodyGroups().filter(g => g.rem < 0).forEach(g => { const it = byId(DB.stock, g.item_id), tm = byId(DB.teams, g.team_id);
-    alerts.push({ icon:"⚠️", txt:`عهدة بالناقص: «${it? it.name : "?"}» عند ${tm? tm.name : "?"}${g.holder? " / " + g.holder : ""} — ${fmtQ(g.rem)}`, view:"accounting" }); });
-  if(atCtrl) alerts.push({ icon:"✍️", txt:`${atCtrl} تدخل عند المراقب يستنى التحقق`, view:"controller" });
-  const waitSign = iv.filter(i=>i.status==="validated" && !i.att_no).length;
-  if(waitSign) alerts.push({ icon:"🖊️", txt:`${waitSign} تدخل يستنى إمضاء المراقب على الأتاشمو`, view:"attachements" });
-  if(validated) alerts.push({ icon:"📋", txt:`${validated} تدخل واجد للفوترة — القيمة المنتظرة ${fmt(waitCA)} دج TTC`, view:"attachements" });
-  (DB.employees||[]).filter(em => em.insurance_status === "stopped").forEach(em => alerts.push({ icon:"🛡️", txt:`تأمين متوقف: الموظف «${em.name}» — جدّد التأمين`, view:"hr" }));
-  const newCount = iv.filter(i=>i.status==="new").length;
-  if(newCount) alerts.push({ icon:"🧰", txt:`${newCount} تدخل جديد في التجهيز — ما تبعث حتى لفرقة`, view:"interventions" });
+  const alerts = globalAlerts();
   const alertsHTML = `<div class="card" style="border:2px solid ${alerts.length? "#f5a623" : "#2e9e5b"}; padding:10px 14px"><h2 style="margin:0 0 6px">🔔 الإشعارات والتنبيهات ${alerts.length? `(${alerts.length})` : ""}</h2>
   ${alerts.length? alerts.map(a=>`<div style="padding:3px 0; cursor:pointer" onclick="VIEW='${a.view}'; render()">${a.icon} ${esc(a.txt)}</div>`).join("") : '<div>✅ لا تنبيهات — كلش مليح.</div>'}</div>`;
   const recent = [...iv].reverse().map(i=>`
@@ -1036,12 +1048,32 @@ function analyzeTender(tid){ const t = byId(DB.tenders, tid); if(!t) return;
   const total = Math.round(sAdmin * 0.4 + sTech * 0.35 + sFin * 0.25);
   t.score = { admin: sAdmin, tech: sTech, fin: sFin, total };
   const missing = TENDER_DOCS.filter((_,ix)=> !(t.docs || {})[ix]);
+  const strengths = [], weaknesses = [];
+  if(docsChecked >= 12) strengths.push("الملف الإداري شبه كامل (" + docsChecked + "/" + TENDER_DOCS.length + " وثيقة جاهزة).");
+  if(invTTC > 0) strengths.push("سجل فوترة مثبت داخل المنصة بقيمة " + fmt(invTTC) + " دج TTC — خبرة موثقة.");
+  if(DB.contracts.length >= 2) strengths.push(DB.contracts.length + " عقود جارية مسجلة (منها عقود سونلغاز).");
+  if(teamMembers >= 10) strengths.push("طاقة بشرية ميدانية قوية: " + teamMembers + " عامل في " + teamN + " فرقة.");
+  if(stockN >= 10) strengths.push("مخزون وعتاد متنوع: " + stockN + " صنف مسجل.");
+  if(t.ca) strengths.push("رقم أعمال مصرح به: " + t.ca + ".");
+  if(t.banque) strengths.push("علاقة بنكية مصرح بها: " + t.banque + ".");
+  if(t.caution) strengths.push("الكفالة/الضمان مضبوط: " + t.caution + ".");
+  if(missing.length) weaknesses.push("وثائق ناقصة في ملف الشكل (" + missing.length + "): " + missing.slice(0,5).join(" · ") + (missing.length > 5? "…" : ""));
+  if(!t.moyens_h) weaknesses.push("الملف التقني — الوسائل البشرية غير مكتوب.");
+  if(!t.moyens_m) weaknesses.push("الملف التقني — الوسائل المادية والعتاد غير مكتوب.");
+  if(!t.ca) weaknesses.push("رقم الأعمال غير مُدخل — القدرة المالية غير مثبتة.");
+  if(!t.banque) weaknesses.push("البنك غير مُدخل.");
+  if(!t.caution) weaknesses.push("الكفالة/الضمان غير مضبوط.");
+  if(empN < 3) weaknesses.push("الموظفون المسجلون في الموارد البشرية قلال (" + empN + ") — سجّلوا الفريق كاملًا.");
+  if(invTTC <= 0) weaknesses.push("لا فوترة مثبتة في المنصة بعد — الخبرة غير موثقة رقميًا.");
+  if(t.deadline){ const dd = Math.ceil((new Date(t.deadline) - new Date(today())) / 86400000); if(dd >= 0 && dd <= 7) weaknesses.push("آخر أجل قريب جدًا: باقي " + dd + " يوم."); }
   t.analysis = "تحليل لجنة الصفقات — " + t.title + "\n"
     + "الجهة: " + (t.client || "—") + " · آخر أجل: " + (t.deadline || "—") + "\n\n"
     + "1) الملف الإداري: " + sAdmin + "/100 — الوثائق الجاهزة " + docsChecked + "/" + TENDER_DOCS.length + "، مكتبة المنصة فيها " + docsN + " وثيقة مسجلة."
     + (missing.length? "\nالوثائق الناقصة: " + missing.join(" · ") : "\nكل الوثائق المطلوبة جاهزة.") + "\n\n"
     + "2) الإمكانيات التقنية: " + sTech + "/100 — " + teamN + " فرقة (" + teamMembers + " عامل)، " + empN + " موظف مسجل في الموارد البشرية، " + stockN + " صنف في المخزون.\n\n"
     + "3) الملف المالي: " + sFin + "/100 — فوترة مثبتة في المنصة: " + fmt(invTTC) + " دج TTC" + (t.ca? "، رقم الأعمال المصرح: " + t.ca : "، رقم الأعمال غير مُدخل بعد") + ".\n\n"
+    + "4) نقاط القوة:\n" + (strengths.length? strengths.map(s=>"✅ " + s).join("\n") : "— لا نقاط قوة بارزة مسجلة بعد.") + "\n\n"
+    + "5) نقاط الضعف:\n" + (weaknesses.length? weaknesses.map(s=>"⚠️ " + s).join("\n") : "— لا نقاط ضعف بارزة.") + "\n\n"
     + "النتيجة التقديرية للجنة: " + total + "/100 — نسبة النجاح المتوقعة: " + total + "%."
     + (total >= 75? "\nالتوصية: الملف قوي — قدّموا العرض." : total >= 50? "\nالتوصية: أكملوا الوثائق الناقصة قبل التقديم وترتفع النسبة." : "\nالتوصية: الملف ناقص — عالجوا النواقص أولًا قبل أي تقديم.");
   saveDB(); render(); }
@@ -1081,7 +1113,7 @@ function vTenders(){
       <div class="row">${TENDER_DOCS.map((d,ix)=> `<button class="btn sm ${(t.docs || {})[ix]? "ok" : "ghost"}" onclick="toggleTenderDoc(${t.id},${ix})">${(t.docs || {})[ix]? "✅" : "⬜"} ${esc(d)}</button>`).join("")}</div>
       <div class="row" style="margin-top:10px">
         <button class="btn blue" onclick="saveTender(${t.id})">💾 حفظ الدراسة</button>
-        <button class="btn amber" onclick="saveTender(${t.id}); analyzeTender(${t.id})">🔍 بدء التحليل</button>
+        <button class="btn amber" onclick="saveTender(${t.id}); analyzeTender(${t.id})">🤖 بدء التحليل بالروبوت</button>
         ${t.score? `<span class="pill ${t.score.total >= 75? "ok" : "warn"}" style="font-size:15px">🎯 نسبة النجاح المتوقعة: ${t.score.total}% — إداري ${t.score.admin} · تقني ${t.score.tech} · مالي ${t.score.fin}</span>` : ""}
       </div>
       <label style="margin-top:10px; display:block">📊 مساحة التحليل (تقييم اللجنة)</label>
@@ -1096,8 +1128,8 @@ function vTenders(){
     return `<div class="card"><div class="row"><div class="grow"><b>📑 ${esc(t.title)}</b><br><span class="mut">${esc(t.client || "")} · آخر أجل: ${esc(t.deadline || "—")} · الوثائق: ${docsChecked}/${TENDER_DOCS.length}${t.score? ` · 🎯 النجاح: <b>${t.score.total}%</b>` : ""}</span></div>
     <button class="btn sm" onclick="OPEN_TENDER = OPEN_TENDER === ${t.id}? null : ${t.id}; render()">${OPEN_TENDER === t.id? "📁 إغلاق الدراسة" : "📂 فتح الدراسة"}</button></div>${detail}</div>`;
   }).join("");
-  return `<div class="card"><h2>📑 دراسة الصفقات العمومية</h2>
-  <p class="mut">افتحوا دراسة صفقة، استوردوا دفتر الشروط، عمّروا الملفات (إداري · تقني · مالي · الشكل)، واضغطوا «بدء التحليل»: المنصة تقيّم ملف المؤسسة وإمكانياتها كيما تقيّم لجنة الصفقات وتعطيكم نسبة النجاح مباشرة.</p>
+  return `<div class="card"><h2>📑 دراسة تحليل دفتر الشروط والتقييم</h2>
+  <p class="mut">افتحوا دراسة صفقة، استوردوا دفتر الشروط PDF، عمّروا الملفات (إداري · تقني · مالي · الشكل)، واضغطوا «🤖 بدء التحليل بالروبوت»: الروبوت يقرا ملف المؤسسة — الإداري والتقني (العتاد والموارد البشرية) والقدرة المالية — ويعطيكم نسبة النجاح مع نقاط القوة ونقاط الضعف.</p>
   <form onsubmit="addTender(event)"><div class="row">
     <input name="title" placeholder="اسم الصفقة *" required>
     <input name="client" placeholder="الجهة (مثال: سونلغاز)">
@@ -1974,9 +2006,11 @@ function vDocuments(){
     <div><label>اسم الوثيقة *</label><input name="name" required placeholder="مثال: دفتر شروط ..."></div>
     <div><label>الصنف</label><select name="category">${cats.map(x=>`<option>${x}</option>`).join("")}</select></div>
     <div><label>الملف (PDF أو صورة)</label><input type="file" name="file" accept=".pdf,image/*"></div>
+    <div><label>تاريخ انتهاء الصلاحية (للتنبيه قبل 20 يوم)</label><input type="date" name="expires"></div>
   </div><button class="btn">+ إضافة وثيقة</button></form></div>
   ${list.map(d=>`<div class="card"><div class="row">
-    <div class="grow"><b>📄 ${esc(d.name)}</b><br><span class="mut">${esc(d.category||"")} · ${esc(d.date||"")} ${d.size? "· "+Math.max(1,Math.round(d.size/1024))+" Ko":""}</span></div>
+    <div class="grow"><b>📄 ${esc(d.name)}</b><br><span class="mut">${esc(d.category||"")} · ${esc(d.date||"")} ${d.size? "· "+Math.max(1,Math.round(d.size/1024))+" Ko":""}</span>
+    ${(()=>{ if(!d.expires) return `<br><span class="mut">صلاحية: </span><input type="date" onchange="setDocExpiry(${d.id}, this.value)" title="حدد تاريخ انتهاء الصلاحية">`; const dd = Math.ceil((new Date(d.expires) - new Date(today())) / 86400000); return `<br>${dd < 0? `<span class="pill danger">🔴 انتهت الصلاحية (${esc(d.expires)})</span>` : dd <= 20? `<span class="pill warn">⏰ تنتهي في ${dd} يوم (${esc(d.expires)})</span>` : `<span class="pill ok">صلاحية حتى ${esc(d.expires)}</span>`} <input type="date" value="${esc(d.expires)}" onchange="setDocExpiry(${d.id}, this.value)" title="تعديل تاريخ الانتهاء">`; })()}</div>
     <button class="btn sm blue" onclick="DOC_OPEN = DOC_OPEN===${d.id}? null : ${d.id}; render()">👁 قراءة في المنصة</button>
     <a class="btn sm" href="${esc(docSrc(d))}" download>⬇ تحميل</a>
     <button class="btn sm ghost" onclick="copyDocLink(${d.id})">🔗 نسخ الرابط</button>
@@ -1985,10 +2019,11 @@ function vDocuments(){
   ${DOC_OPEN===d.id? `<div class="mt"><iframe src="${esc(docSrc(d))}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:10px" title="document"></iframe></div>` : ""}
   </div>`).join("")}`;
 }
+function setDocExpiry(id, val){ const d = (DB.documents||[]).find(x=>x.id===id); if(!d) return; d.expires = val || ""; saveDB(); render(); }
 function addDocument(e){
   e.preventDefault(); const f = new FormData(e.target); const file = f.get("file");
   const finish = (data) => { DB.documents = DB.documents || [];
-    DB.documents.push({ id: Date.now(), name: f.get("name"), category: f.get("category"), url: null, data: data||null, size: file && file.size? file.size : 0, date: today() });
+    DB.documents.push({ id: Date.now(), name: f.get("name"), category: f.get("category"), url: null, data: data||null, size: file && file.size? file.size : 0, date: today(), expires: f.get("expires") || "" });
     saveDB(); render(); };
   if(file && file.size){ if(file.size > 1500000){ alert("الملف كبير بزاف (أكثر من 1.5MB) — الوثائق الكبيرة تترفع لتخزين المنصة، ابعتهالي وندخلها."); return; }
     const r = new FileReader(); r.onload = () => finish(r.result); r.readAsDataURL(file);
