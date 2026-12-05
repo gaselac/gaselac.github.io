@@ -96,8 +96,7 @@ textarea{resize:vertical; min-height:64px}
   <button data-view="documents">📁 الوثائق</button>
   <button data-view="marketing">📣 مديرية التسويق</button>
   <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
-  <button data-view="invoices">🧾 الفواتير</button>
-  <button data-view="stock">📦 المخزون</button>
+  <button data-view="accounting">🧾 المحاسبة والفواتير والمخزون</button>
   <button data-view="contracts">📄 مديرية العقود والصفقات العمومية</button>
   <button data-view="clients">🏢 المؤسسات</button>
   <button data-view="teams">👷 الفرق</button>
@@ -257,6 +256,11 @@ function mergeDirections(){
 mergeDirections();
 function mergeEmployees(){ if(!Array.isArray(DB.employees)) DB.employees = []; }
 mergeEmployees();
+function mergeInvoices(){ let ch = false; (DB.invoices||[]).forEach(f => { if(!f.pay_status){ f.pay_status = "pending"; ch = true; }
+  if(f.paid_date === undefined){ f.paid_date = ""; ch = true; } if(f.returned_date === undefined){ f.returned_date = ""; ch = true; }
+  if(f.resent_count === undefined){ f.resent_count = 0; ch = true; } if(f.last_sent_date === undefined){ f.last_sent_date = ""; ch = true; } });
+  if(ch) saveDB(); }
+mergeInvoices();
 function mergeContractTypes(){
   (DB.contracts||[]).forEach(c => { if(!c.type) c.type = /gaz/i.test((c.ref||"") + " " + (c.title||"")) ? "gaz" : "elec"; });
 }
@@ -332,7 +336,7 @@ function badgeFor(iv){ if(iv && iv.status === "validated" && iv.att_no) return `
 const WORK_CATS = { hfr:"أشغال الحفر والتربة", aer:"كهرباء — شبكات هوائية", sout:"كهرباء — شبكات تحتية وكابلات", brt:"برانشمون (ربط الزبائن)", gaz:"أشغال الغاز", autre:"أشغال أخرى" };
 function lineCat(l){ const s = ((l.designation||"") + " " + (l.code||"")).toLowerCase();
   if(/gaz|vanne|polyéthylène|tube pe|soudure pe|détente|coffret/.test(s)) return "gaz";
-  if(/terrass|déblai|remblai|excav|fouille|démolition|démolir|maçonnerie|béton|regard|enlèvement des terres|transport des terres|remise en état|enrobé|trottoir/.test(s)) return "hfr";
+  if(/terrass|déblai|remblai|excav|fouille|tranchée|démolition|démolir|apport|enrobé|chaussée|trottoir|remise en état terrain/.test(s) && !/soudure|branchement|colonne|support|réutilis/.test(s)) return "hfr";
   if(/branchement|brt|raccordement/.test(s)) return "brt";
   if(/souterrain|câble|cabla|fourreau|chambre de tirage|caniveau/.test(s)) return "sout";
   if(/chaîne|isolateur|conducteur|poteau|aérien|déroulage|armement|console|ancrage/.test(s)) return "aer";
@@ -373,6 +377,7 @@ function render(){
   else if(VIEW==="dashboard") app.innerHTML = vDashboard();
   else if(VIEW==="hr") app.innerHTML = vHR();
   else if(VIEW==="invoice_view") app.innerHTML = vInvoiceView();
+  else if(VIEW==="accounting") app.innerHTML = vAccounting();
   else if(VIEW==="interventions") app.innerHTML = vInterventions();
   else if(VIEW==="attachements") app.innerHTML = vAttachements();
   else if(VIEW==="documents") app.innerHTML = vDocuments();
@@ -398,9 +403,8 @@ function vHome(){
   ${card("👔","المدير","لوحة القيادة والمؤشرات والتنبيهات","dashboard")}
   ${card("🛠️","مدير الأشغال","التدخلات وبطاقات العمل","interventions")}
   ${card("📣","مدير التسويق","الصفحة والروبوتات والمحتوى","marketing")}
-  ${card("🧾","المحاسب","الفواتير والمطابقة","invoices")}
+  ${card("🧾","المحاسبة والفواتير والمخزون","الفواتير ومتابعة الدفع والمخزون والعهدة","accounting")}
   ${card("📄","مديرية العقود والصفقات العمومية","العقود وجداول الأسعار والوثائق","contracts")}
-  ${card("📦","المحاسبة والمخزون","المخزون والعهدة والتحويلات","stock")}
   ${card("👥","الموارد البشرية","ملفات الموظفين والتأمين","hr")}
   </div>
   <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:12px">
@@ -431,7 +435,7 @@ function vDashboard(){
     if(!isNaN(dd) && dd <= 30) alerts.push({ icon:"⏰", txt:`العقد ${ct.ref} ${dd < 0? "منتهي من " + (-dd) + " يوم" : "ينتهي في " + dd + " يوم"} (${ct.end})`, view:"contracts" }); });
   (DB.stock||[]).filter(s => (+s.qty) <= (+s.min||0)).forEach(s => alerts.push({ icon:"⚠️", txt:`المخزون: «${s.name}» وصل للحد الأدنى — المتبقي ${fmtQ(s.qty)} ${esc(s.unit||"")}`, view:"stock" }));
   custodyGroups().filter(g => g.rem < 0).forEach(g => { const it = byId(DB.stock, g.item_id), tm = byId(DB.teams, g.team_id);
-    alerts.push({ icon:"⚠️", txt:`عهدة بالناقص: «${it? it.name : "?"}» عند ${tm? tm.name : "?"}${g.holder? " / " + g.holder : ""} — ${fmtQ(g.rem)}`, view:"stock" }); });
+    alerts.push({ icon:"⚠️", txt:`عهدة بالناقص: «${it? it.name : "?"}» عند ${tm? tm.name : "?"}${g.holder? " / " + g.holder : ""} — ${fmtQ(g.rem)}`, view:"accounting" }); });
   if(atCtrl) alerts.push({ icon:"✍️", txt:`${atCtrl} تدخل عند المراقب يستنى التحقق`, view:"controller" });
   const waitSign = iv.filter(i=>i.status==="validated" && !i.att_no).length;
   if(waitSign) alerts.push({ icon:"🖊️", txt:`${waitSign} تدخل يستنى إمضاء المراقب على الأتاشمو`, view:"attachements" });
@@ -922,18 +926,63 @@ function vInvoiceView(){
   ${secTable("FOUR","B- Fourniture")}
   <p style="margin-top:10px">المجموع HT: <b>${fmt(f.total_ht)} دج</b> · TVA 19%: <b>${fmt(f.total_tva)} دج</b> · <span class="tot">TTC: ${fmt(f.total_ttc)} دج</span></p>
   <p>Arrêtée la présente facture à la somme de: <b>${esc(moneyWords(f.total_ttc))}</b></p>
+  <div class="card" style="background:#f4f8ff"><h3 style="margin-top:0">📌 متابعة الدفع</h3>
+  <div class="row">
+    <div><label>حالة الفاتورة</label><select id="inv_pay_status"><option value="pending" ${f.pay_status!=="paid" && f.pay_status!=="returned"? "selected" : ""}>⏳ في انتظار الدفع</option><option value="paid" ${f.pay_status==="paid"? "selected" : ""}>✅ مدفوعة</option><option value="returned" ${f.pay_status==="returned"? "selected" : ""}>↩️ راجعة / مرفوضة</option></select></div>
+    <div><label>تاريخ الدفع</label><input id="inv_paid_date" type="date" value="${esc(f.paid_date||"")}"></div>
+    <div><label>تاريخ الرفض / الإرجاع</label><input id="inv_ret_date" type="date" value="${esc(f.returned_date||"")}"></div>
+    <div><label>مرات إعادة الإرسال</label><input value="${+f.resent_count||0}" disabled></div>
+    <div><label>آخر إرسال</label><input value="${esc(f.last_sent_date||"—")}" disabled></div>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="btn ok" onclick="saveInvoiceTracking(${f.id})">💾 حفظ المتابعة</button>
+  <button class="btn ghost" onclick="resendInvoice(${f.id})">📤 إعادة إرسال (+1)</button>
+  <button class="btn ghost" onclick="setInvoicePending(${f.id})">⏳ رجوع لانتظار الدفع</button></div></div>
   <div class="row"><button class="btn blue" onclick="printInvoice(${f.id})">🖨 طباعة الفاتورة</button>
   ${iv? `<button class="btn" onclick="printAttachement(${iv.id})">📋 الأتاشمو الممضية</button><button class="btn" onclick="printFiche(${iv.id})">🗂 بطاقة التدخل</button>` : ""}
   <button class="btn ghost" onclick="VIEW='invoices'; render()">→ رجوع للفواتير</button></div></div>`;
 }
 
+
+/* ===== Accounting merged view (المحاسبة والفواتير والمخزون) ===== */
+function vAccounting(){
+  return `<div class="card"><h2>🧾 المحاسبة والفواتير والمخزون</h2>
+  <div class="row"><button class="btn blue" onclick="document.getElementById('acc-invoices').scrollIntoView({behavior:'smooth'})">🧾 الفواتير ومتابعة الدفع</button>
+  <button class="btn blue" onclick="document.getElementById('acc-stock').scrollIntoView({behavior:'smooth'})">📦 المخزون والعهدة</button></div></div>
+  <div id="acc-invoices">${vInvoices()}</div>
+  <div id="acc-stock">${vStock()}</div>`;
+}
+function payPill(f){ if(f.pay_status === "paid") return '<span class="pill ok">✅ مدفوعة</span>';
+  if(f.pay_status === "returned") return '<span class="pill warn">↩️ راجعة / مرفوضة</span>';
+  return '<span class="pill info">⏳ في انتظار الدفع</span>'; }
+function setInvoicePaid(id){ const f = byId(DB.invoices, id); if(!f) return; f.pay_status = "paid"; if(!f.paid_date) f.paid_date = today(); saveDB(); render(); }
+function setInvoiceReturned(id){ const f = byId(DB.invoices, id); if(!f) return; f.pay_status = "returned"; if(!f.returned_date) f.returned_date = today(); saveDB(); render(); }
+function setInvoicePending(id){ const f = byId(DB.invoices, id); if(!f) return; f.pay_status = "pending"; saveDB(); render(); }
+function resendInvoice(id){ const f = byId(DB.invoices, id); if(!f) return; f.resent_count = (+f.resent_count||0) + 1; f.last_sent_date = today(); if(f.pay_status === "returned") f.pay_status = "pending"; saveDB(); render(); }
+function saveInvoiceTracking(id){ const f = byId(DB.invoices, id); if(!f) return; const g = k => (document.getElementById(k)||{}).value||"";
+  f.pay_status = g("inv_pay_status")||"pending"; f.paid_date = g("inv_paid_date"); f.returned_date = g("inv_ret_date"); saveDB(); render(); alert("✅ تم حفظ متابعة الفاتورة " + f.number + "."); }
+
 function vInvoices(){
-  const rows = [...DB.invoices].reverse().map(f=>{ const iv=byId(DB.interventions, f.intervention_id);
+  const inv = DB.invoices;
+  const pend = inv.filter(f=>f.pay_status !== "paid" && f.pay_status !== "returned");
+  const paid = inv.filter(f=>f.pay_status === "paid");
+  const retd = inv.filter(f=>f.pay_status === "returned");
+  const resent = inv.filter(f=>(+f.resent_count||0) > 0);
+  const sum = arr => arr.reduce((a,x)=>a+(+x.total_ttc||0),0);
+  const rows = [...inv].reverse().map(f=>{ const iv=byId(DB.interventions, f.intervention_id);
     return `<tr><td><b>${esc(f.number)}</b></td><td>${esc(f.date)}</td><td>${esc(clientName(f.client_id))}</td>
     <td>${esc(iv? iv.ref : "")}</td><td>${fmt(f.total_ht)}</td><td>${fmt(f.total_tva)}</td><td><b>${fmt(f.total_ttc)}</b></td>
-    <td style="white-space:nowrap"><button class="btn sm alt" onclick="openInvoice(${f.id})">👁 عرض</button> <button class="btn sm" onclick="printInvoice(${f.id})">🖨 طباعة</button></td></tr>`;}).join("");
-  return `<div class="card"><h2>الفواتير المطابقة (${DB.invoices.length})</h2>
-  ${DB.invoices.length? `<table><tr><th>الرقم</th><th>التاريخ</th><th>المؤسسة</th><th>التدخل</th><th>HT</th><th>TVA 19%</th><th>TTC (دج)</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فواتير بعد — تُنشأ من تدخل «متحقق منه».</div>`}</div>`;
+    <td>${payPill(f)}<br><span class="mut">دفع: ${esc(f.paid_date||"—")} · رفض: ${esc(f.returned_date||"—")}<br>إرسال: ${+f.resent_count||0} مرة${f.last_sent_date? " (آخرها " + esc(f.last_sent_date) + ")" : ""}</span></td>
+    <td style="white-space:nowrap"><button class="btn sm alt" onclick="openInvoice(${f.id})">👁 عرض</button> <button class="btn sm" onclick="printInvoice(${f.id})">🖨 طباعة</button><br>
+    <button class="btn sm ok" onclick="setInvoicePaid(${f.id})">✅ دُفعت</button> <button class="btn sm danger" onclick="setInvoiceReturned(${f.id})">↩ راجعة</button> <button class="btn sm ghost" onclick="resendInvoice(${f.id})">📤 إعادة إرسال</button></td></tr>`;}).join("");
+  return `<div class="grid">
+    <div class="stat"><span>🧾 عدد الفواتير</span><b>${inv.length}</b></div>
+    <div class="stat"><span>⏳ في انتظار الدفع</span><b>${pend.length} · ${fmt(sum(pend))} دج</b></div>
+    <div class="stat"><span>✅ مدفوعة</span><b>${paid.length} · ${fmt(sum(paid))} دج</b></div>
+    <div class="stat"><span>↩️ راجعة / مرفوضة</span><b>${retd.length} · ${fmt(sum(retd))} دج</b></div>
+    <div class="stat"><span>📤 أُعيد إرسالها</span><b>${resent.length} فاتورة</b></div>
+  </div>
+  <div class="card"><h2>الفواتير المطابقة (${inv.length})</h2>
+  ${inv.length? `<table><tr><th>الرقم</th><th>التاريخ</th><th>المؤسسة</th><th>التدخل</th><th>HT</th><th>TVA 19%</th><th>TTC (دج)</th><th>حالة الدفع والمتابعة</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فواتير بعد — تُنشأ من تدخل «متحقق منه».</div>`}</div>`;
 }
 
 /* ============ Stock ============ */
@@ -1350,6 +1399,15 @@ function attBuildAdd(){ const sel = document.getElementById("attb_line"); if(!se
   const c = byId(DB.contracts, ATTB.contract_id); const l = (c.lines||[])[+sel.value]; if(!l) return;
   if(ATTB.picks.some(x => x.code === (l.code||"") && x.designation === l.designation && !x.manual)){ alert("هذه الأرتيكل مضافة أصلًا — عدّل الكمية في الجدول."); return; }
   ATTB.picks.push({ code: l.code||"", designation: l.designation||"", unit: l.unit||"UN", price: +l.price||0, section: l.section||"MEO", qty: 1, manual: false }); render(); }
+function attBuildAutoFill(){ if(!ATTB) return; const cat = (document.getElementById("attb_cat")||{}).value || "";
+  const c = byId(DB.contracts, ATTB.contract_id); if(!c) return; const iv = byId(DB.interventions, ATTB.iv_id);
+  let added = 0;
+  (c.lines||[]).forEach(l => { if(lineCat(l) !== cat) return;
+    if(ATTB.picks.some(x => x.code === (l.code||"") && x.designation === l.designation && !x.manual)) return;
+    const ivl = iv? (iv.lines||[]).find(y => (y.code||"") === (l.code||"") && y.designation === l.designation) : null;
+    ATTB.picks.push({ code: l.code||"", designation: l.designation||"", unit: l.unit||"UN", price: +l.price||0, section: l.section||"MEO", qty: ivl? (+ivl.qty_done||0) : 0, manual: false }); added++; });
+  render(); if(added) setTimeout(()=>alert("⚡ تزادوا " + added + " أرتيكل من صنف الأشغال المختار — راجع الكميات وعدّلها قبل الحفظ."), 60);
+  else setTimeout(()=>alert("ما كاش أرتيكل جديدة من هذا الصنف — كلهم مزيودين أصلًا."), 60); }
 function attBuildAddManual(){ const d = (document.getElementById("attb_m_des")||{}).value||""; if(!d.trim()){ alert("اكتب اسم الأرتيكل اليدوية أولًا."); return; }
   ATTB.picks.push({ code: (document.getElementById("attb_m_code")||{}).value||"", designation: d, unit: (document.getElementById("attb_m_unit")||{}).value||"UN", price: +((document.getElementById("attb_m_price")||{}).value||0), section: (document.getElementById("attb_m_sec")||{}).value||"MEO", qty: 1, manual: true }); render(); }
 function attBuildQty(i, v){ if(!ATTB) return; ATTB.picks[i].qty = +v||0; render(); }
@@ -1393,6 +1451,8 @@ function attBuildHTML(){
     <div>رقم الأتاشمو: <b>${esc(iv.att_no||"يتولّد عند الحفظ")}</b></div>
   </div>
   <div class="row"><div class="grow"><label>العقد (غاز ولا كهرباء)</label><select onchange="attBuildContract(this.value)">${DB.contracts.map(cc=>`<option value="${cc.id}" ${cc.id===ATTB.contract_id? "selected" : ""}>${cc.type==="gaz"? "🔥 غاز" : "⚡ كهرباء"} — ${esc(cc.ref)} — ${esc(cc.title)}</option>`).join("")}</select></div></div>
+  <div class="row" style="margin-top:8px"><div class="grow"><label>⚡ تعبئة تلقائية — صنف الأشغال (الأرتيكل المعنيين يطلعوا وحدهم)</label><select id="attb_cat">${Object.entries(WORK_CATS).map(([k,v])=>`<option value="${k}" ${k===(iv.work_cat||"")? "selected" : ""}>${v}</option>`).join("")}</select></div>
+  <button class="btn amber" onclick="attBuildAutoFill()">⚡ عبّي الأرتيكل المعنيين</button></div>
   <div class="row" style="margin-top:8px"><div class="grow"><label>آرتيكل من جدول أسعار العقد (${c? (c.lines||[]).length : 0} بند)</label><select id="attb_line">${lineOpts}</select></div>
   <button class="btn blue" onclick="attBuildAdd()">+ زيادة للمختار</button></div>
   <table style="margin-top:10px"><tr><th>الكود</th><th>الأرتيكل</th><th>القسم</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th>المبلغ</th><th></th></tr>${rows || '<tr><td colspan="8" class="mut">لا آرتيكل بعد — زيد من القائمة فوق ولا يدويًا تحت.</td></tr>'}</table>
