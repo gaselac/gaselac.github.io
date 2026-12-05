@@ -1412,8 +1412,10 @@ function attBuildAddManual(){ const d = (document.getElementById("attb_m_des")||
   ATTB.picks.push({ code: (document.getElementById("attb_m_code")||{}).value||"", designation: d, unit: (document.getElementById("attb_m_unit")||{}).value||"UN", price: +((document.getElementById("attb_m_price")||{}).value||0), section: (document.getElementById("attb_m_sec")||{}).value||"MEO", qty: 1, manual: true }); render(); }
 function attBuildQty(i, v){ if(!ATTB) return; ATTB.picks[i].qty = +v||0; render(); }
 function attBuildRemove(i){ if(!ATTB) return; const pk = ATTB.picks[i]; if(!pk.manual) ATTB.removed.push({ code: pk.code, designation: pk.designation }); ATTB.picks.splice(i, 1); render(); }
-function attBuildCancel(){ ATTB = null; render(); }
-function attBuildSave(){ if(!ATTB) return; const iv = byId(DB.interventions, ATTB.iv_id); const c = byId(DB.contracts, ATTB.contract_id); if(!iv || !c) return;
+function attBuildCancel(){ if(ATTB && ATTB.picks.some(x => (+x.qty) > 0) && !confirm("كاين أرتيكل بكميات ما تحفظتش — تخرج بلا حفظ؟")) return; ATTB = null; render(); }
+function attBuildSave(){ attBuildSaveCore(false); }
+function attBuildSavePrint(){ attBuildSaveCore(true); }
+function attBuildSaveCore(andPrint){ if(!ATTB) return; const iv = byId(DB.interventions, ATTB.iv_id); const c = byId(DB.contracts, ATTB.contract_id); if(!iv || !c) return;
   const picks = ATTB.picks.filter(x => (+x.qty) > 0);
   if(!picks.length){ alert("الأتاشمو فارغة: زيد أرتيكل واحدة على الأقل بكمية أكبر من صفر."); return; }
   picks.filter(x => x.manual).forEach(x => { if(!(c.lines||[]).some(l => l.designation === x.designation)){ if(!x.code) x.code = "M-" + (DB.seq.line = (DB.seq.line||1000) + 1); c.lines.push({ section: x.section, code: x.code, designation: x.designation, unit: x.unit, price: x.price }); } });
@@ -1425,8 +1427,9 @@ function attBuildSave(){ if(!ATTB) return; const iv = byId(DB.interventions, ATT
   if(!iv.att_no) iv.att_no = nextAttNo(c.id);
   iv.att_date = today();
   if(["done","at_controller","returned"].includes(iv.status)) iv.status = "validated";
+  const savedIvId = iv.id, savedNo = iv.att_no, savedRef = iv.ref, savedTTC = fmt(Math.round(intervTotal(iv, "qty_done")*1.19*100)/100);
   ATTB = null; saveDB(); render();
-  alert("✅ تم حفظ الأتاشمو رقم " + iv.att_no + " للتدخل " + iv.ref + "\nالمجموع TTC: " + fmt(Math.round(intervTotal(iv, "qty_done")*1.19*100)/100) + " دج\nاطبعها من زر «🖨 الأتاشمو الممضية»."); }
+  if(andPrint){ printAttachement(savedIvId); } else alert("✅ تم حفظ الأتاشمو رقم " + savedNo + " للتدخل " + savedRef + "\nالمجموع TTC: " + savedTTC + " دج\nاطبعها من زر «🖨 الأتاشمو الممضية»."); }
 function attBuildHTML(){
   const ivs = DB.interventions.filter(i => i.status !== "invoiced");
   if(!ATTB){
@@ -1463,7 +1466,7 @@ function attBuildHTML(){
   <div><label>القسم</label><select id="attb_m_sec"><option value="MEO">MEO</option><option value="FOUR">FOUR</option></select></div>
   <button class="btn" onclick="attBuildAddManual()">+ أرتيكل يدوية (تتزاد في العقد عند الحفظ)</button></div>
   <p style="margin-top:10px">MEO: <b>${fmt(meo)} دج</b> · Fourniture: <b>${fmt(four)} دج</b> (+15% = <b>${fmt(Math.round(four*1.15*100)/100)} دج</b>) · المجموع HT: <b>${fmt(ht)} دج</b> · TVA 19%: <b>${fmt(tva)} دج</b> · <span class="tot">TTC: ${fmt(ht+tva)} دج</span></p>
-  <div class="row"><button class="btn ok" onclick="attBuildSave()">💾 حفظ الأتاشمو</button><button class="btn ghost" onclick="attBuildCancel()">إلغاء</button></div></div>`;
+  <div class="row"><button class="btn ok" onclick="attBuildSave()">💾 حفظ الأتاشمو</button><button class="btn blue" onclick="attBuildSavePrint()">💾🖨 حفظ وطباعة الأتاشمو</button><button class="btn ghost" onclick="attBuildCancel()">إلغاء</button></div></div>`;
 }
 
 function vAttachements(){
