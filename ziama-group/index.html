@@ -924,39 +924,41 @@ function vCards(){
 function printFiche(ivid){
   const iv = byId(DB.interventions, ivid); const co = DB.company||{}; const w = iv.workcard||{};
   const t = byId(DB.teams, iv.team_id);
-  const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
-  const ht = Math.round((meo + four*1.15)*100)/100;
+  const blank = v => v? esc(v) : "........................";
   const secTable = (section, label)=>{
-    const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
-    if(!ls.length) return "";
-    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    const planned = iv.lines.filter(l=>(l.section||"MEO")===section && (+l.qty_planned||0) > 0);
+    const extra = section === "MEO"? 6 : 3;
+    let rows = planned.map(l=>`<tr style="height:36px"><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td></td><td></td></tr>`).join("");
+    for(let i=0;i<extra;i++) rows += `<tr style="height:36px"><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
     return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
-    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td></td></tr></table>`;
   };
   printDoc(`<div dir="ltr">
   <div class="doc-head"><img src="logo-256.png"><div>
   <h1>${esc(co.name||"ZIAMA GROUP")} — GasElac</h1><p>${esc(co.address||"")} · ${esc(co.email||"")}</p></div>
-  <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>بطاقة تدخل<br><b>${esc(iv.ref)}</b></div></div>
+  <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>بطاقة تدخل ميدانية — تُملأ يدويًا<br><b>${esc(iv.ref)}</b></div></div>
   <div class="kv" style="direction:ltr; text-align:left">
     <div>Numéro (الرقم): <b>${esc(iv.ref)}</b></div>
-    <div>Nom / Intervention (الاسم): <b>${esc(iv.title)}</b></div>
+    <div>Intervention (التدخل): <b>${esc(iv.title)}</b></div>
     <div>Client: <b>${esc(clientName(iv.client_id))}</b></div>
-    <div>Demandeur (المتصل): <b>${esc(iv.caller_name||"—")}</b></div>
-    <div>Téléphone du demandeur (رقم المتصل): <b>${esc(iv.caller_phone||"—")}</b></div>
-    <div>Type du demandeur: <b>${esc(iv.caller_type||"—")}</b></div>
-    <div>Type de service (نوع الخدمة): <b>${esc(iv.service_type||"—")}</b></div>
-    <div>Lieu (المكان): <b>${esc(iv.site||"")}</b></div>
-    <div>Intervenant (اسم المتدخل): <b>${esc(w.intervenant_name||"—")}</b></div>
-    <div>Téléphone de l'intervenant (رقم المتدخل): <b>${esc(w.intervenant_phone||"—")}</b></div>
-    <div>Date de la demande (تاريخ التدخل): <b>${esc(iv.date_asked||"")}</b></div>
-    <div>Début des travaux (بداية الشغل): <b>${esc(w.date_start||"")}</b></div>
-    <div>Fin des travaux (نهاية الشغل): <b>${esc(w.date_end||"")}</b></div>
-    <div>Numéro du ticket (رقم التيكي): <b>${esc(iv.ticket||"—")}</b></div>
-    <div>Ordre de service: <b>${esc(iv.os_no||"—")}</b></div>
-    <div>Équipe: <b>${esc(t? t.name : "—")}</b> · Intervenants: <b>${esc(w.workers||"")}</b></div>
+    <div>Demandeur (المتصل): <b>${blank(iv.caller_name)}</b></div>
+    <div>Téléphone du demandeur: <b>${blank(iv.caller_phone)}</b></div>
+    <div>Type du demandeur: <b>${blank(iv.caller_type)}</b></div>
+    <div>Type de service (نوع الخدمة): <b>${blank(iv.service_type)}</b></div>
+    <div>Lieu (المكان): <b>${blank(iv.site)}</b></div>
+    <div>Intervenant (اسم المتدخل): <b>${blank(w.intervenant_name)}</b></div>
+    <div>Téléphone de l'intervenant: <b>${blank(w.intervenant_phone)}</b></div>
+    <div>Date de la demande: <b>${blank(iv.date_asked)}</b></div>
+    <div>Début des travaux: <b>${blank(w.date_start)}</b></div>
+    <div>Fin des travaux: <b>${blank(w.date_end)}</b></div>
+    <div>Numéro du ticket: <b>${blank(iv.ticket)}</b></div>
+    <div>Ordre de service: <b>${blank(iv.os_no)}</b></div>
+    <div>Équipe: <b>${blank(t? t.name : "")}</b> · Intervenants: <b>${blank(w.workers)}</b></div>
   </div>
-  <p><b>Description des travaux réalisés:</b></p><p>${esc(w.description||"")}</p>
-  <p><b>Matériel / fournitures utilisés:</b></p><p>${esc(w.materials||"")}</p>
+  <p><b>Description des travaux réalisés:</b></p>
+  ${w.description? `<p>${esc(w.description)}</p>` : '<p style="border-bottom:1px solid #b9c6d4; height:26px"></p><p style="border-bottom:1px solid #b9c6d4; height:26px"></p><p style="border-bottom:1px solid #b9c6d4; height:26px"></p>'}
+  <p><b>Matériel / fournitures utilisés:</b></p>
+  ${w.materials? `<p>${esc(w.materials)}</p>` : '<p style="border-bottom:1px solid #b9c6d4; height:26px"></p><p style="border-bottom:1px solid #b9c6d4; height:26px"></p>'}
   ${secTable("MEO","A- Mise en œuvre")}
   ${secTable("FOUR","B- Fourniture")}
   <p style="text-align:right"><b>Total HT de l'intervention: ........................ DA</b></p>
