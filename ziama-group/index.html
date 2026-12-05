@@ -221,23 +221,32 @@ function seedDB(){
   seq:{client:2, team:1, contract:2, interv:2, invoice:2, stock:4, move:1} };
 }
 const DIR_SEED = [
-  { name_ar:"جسر قسنطينة", name_fr:"Direction de Distribution Gué de Constantine", agencies:[
+  { name_ar:"جسر قسنطينة", name_fr:"Direction de Distribution Gué de Constantine", districts:[{name_ar:"الدرارية", name_fr:"DRARIA"}], agencies:[
     {name_ar:"براقي", name_fr:"Agence commerciale Baraki"},
     {name_ar:"سيدي موسى", name_fr:"Agence commerciale Sidi Moussa"},
     {name_ar:"جسر قسنطينة", name_fr:"Agence commerciale Gué de Constantine"},
     {name_ar:"عين النعجة", name_fr:"Agence commerciale Ain Naâdja"} ]},
-  { name_ar:"الحراش", name_fr:"Direction de Distribution El Harrach", agencies:[] },
-  { name_ar:"سيدي عبد الله", name_fr:"Direction de Distribution Sidi Abdellah", agencies:[] },
-  { name_ar:"الدار البيضاء", name_fr:"Direction de Distribution Dar El Beïda", agencies:[] },
-  { name_ar:"بولوغين", name_fr:"Direction de Distribution Bologhine", agencies:[] },
-  { name_ar:"بلوزداد", name_fr:"Direction de Distribution Belouizdad", agencies:[] },
-  { name_ar:"بومرداس", name_fr:"Direction de Distribution Boumerdès", agencies:[] }
+  { name_ar:"الحراش", name_fr:"Direction de Distribution El Harrach", districts:[], agencies:[] },
+  { name_ar:"سيدي عبد الله", name_fr:"Direction de Distribution Sidi Abdellah", districts:[], agencies:[] },
+  { name_ar:"الدار البيضاء", name_fr:"Direction de Distribution Dar El Beïda", districts:[], agencies:[] },
+  { name_ar:"بولوغين", name_fr:"Direction de Distribution Bologhine", districts:[], agencies:[] },
+  { name_ar:"بلوزداد", name_fr:"Direction de Distribution Belouizdad", districts:[], agencies:[] },
+  { name_ar:"بومرداس", name_fr:"Direction de Distribution Boumerdès", districts:[], agencies:[] }
 ];
 function mergeDirections(){
   if(!Array.isArray(DB.directions)) DB.directions = [];
-  DIR_SEED.forEach(s => { if(!DB.directions.some(d => d.name_fr === s.name_fr)) DB.directions.push({ id: uid("dir"), name_ar: s.name_ar, name_fr: s.name_fr, agencies: s.agencies.map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })) }); });
+  DIR_SEED.forEach(s => {
+    const ex = DB.directions.find(d => d.name_fr === s.name_fr);
+    if(!ex){ DB.directions.push({ id: uid("dir"), name_ar: s.name_ar, name_fr: s.name_fr, districts: (s.districts||[]).map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })), agencies: s.agencies.map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })) }); return; }
+    if(!Array.isArray(ex.districts)) ex.districts = [];
+    (s.districts||[]).forEach(sd => { if(!ex.districts.some(x => x.name_fr === sd.name_fr)) ex.districts.push({ name_ar: sd.name_ar, name_fr: sd.name_fr }); });
+  });
 }
 mergeDirections();
+function mergeContractTypes(){
+  (DB.contracts||[]).forEach(c => { if(!c.type) c.type = /gaz/i.test((c.ref||"") + " " + (c.title||"")) ? "gaz" : "elec"; });
+}
+mergeContractTypes();
 function mergeGazCase(){
   if(DB.interventions.some(iv => iv.att_no === "11/2026")) return;
   const gc = DB.contracts.find(x => x.ref === "05/Gaz/2026"); if(!gc) return;
@@ -416,7 +425,12 @@ function vClients(){
   </div><button class="btn">+ إضافة مديرية</button></form>
   ${DB.directions.map(d=>`<div style="border:1px solid #dbe4ef;border-radius:10px;padding:10px 12px;margin-top:12px">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>مديرية ${esc(d.name_ar)}</b><span class="mut">${esc(d.name_fr)}</span><span style="flex:1"></span><button class="btn sm bad" onclick="delDirection('${d.id}')">حذف المديرية</button></div>
-    <div style="margin-top:6px">${(d.agencies||[]).length? d.agencies.map((a,ix)=>`<span style="display:inline-block;background:#eef4fb;border:1px solid #c9dcf2;border-radius:20px;padding:3px 10px;margin:2px">🏢 وكالة ${esc(a.name_ar)} · ${esc(a.name_fr)} <a href="#" onclick="delAgency('${d.id}',${ix});return false" style="color:#c0392b;text-decoration:none;font-weight:800">✕</a></span>`).join("") : '<span class="mut">لا وكالات مسجلة بعد.</span>'}</div>
+    <div style="margin-top:6px">${(d.districts||[]).length? d.districts.map((a,ix)=>`<span style="display:inline-block;background:#fdf3e7;border:1px solid #ecd9bd;border-radius:20px;padding:3px 10px;margin:2px">📍 ديستريكت ${esc(a.name_ar)} · ${esc(a.name_fr)} <a href="#" onclick="delDistrict('${d.id}',${ix});return false" style="color:#c0392b;text-decoration:none;font-weight:800">✕</a></span>`).join("") : '<span class="mut">لا ديستريكت مسجل بعد.</span>'}</div>
+    <form onsubmit="addDistrict(event,'${d.id}')" style="margin-top:8px"><div class="row">
+      <div><label>ديستريكت جديد — بالعربية *</label><input name="name_ar" required placeholder="مثال: الدرارية"></div>
+      <div><label>District — en français *</label><input name="name_fr" required placeholder="DRARIA"></div>
+    </div><button class="btn sm">+ إضافة ديستريكت لهذه المديرية</button></form>
+    <div style="margin-top:10px">${(d.agencies||[]).length? d.agencies.map((a,ix)=>`<span style="display:inline-block;background:#eef4fb;border:1px solid #c9dcf2;border-radius:20px;padding:3px 10px;margin:2px">🏢 وكالة ${esc(a.name_ar)} · ${esc(a.name_fr)} <a href="#" onclick="delAgency('${d.id}',${ix});return false" style="color:#c0392b;text-decoration:none;font-weight:800">✕</a></span>`).join("") : '<span class="mut">لا وكالات مسجلة بعد.</span>'}</div>
     <form onsubmit="addAgency(event,'${d.id}')" style="margin-top:8px"><div class="row">
       <div><label>وكالة جديدة — بالعربية *</label><input name="name_ar" required placeholder="مثال: براقي"></div>
       <div><label>Agence — en français *</label><input name="name_fr" required placeholder="Agence commerciale Baraki"></div>
@@ -453,7 +467,7 @@ function vContracts(){
   const cards = DB.contracts.map(c=>{
     const lines = c.lines.map((l,ix)=>`<tr><td>${(l.section||"MEO")==="FOUR"? "B — Fourniture":"A — Mise en œuvre"}</td><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)} دج</td>
       <td><button class="btn sm bad" onclick="delContractLine(${c.id},${ix})">حذف</button></td></tr>`).join("");
-    return `<div class="card"><h2>📄 ${esc(c.ref)} — ${esc(c.title)}</h2>
+    return `<div class="card"><h2>📄 ${esc(c.ref)} — ${esc(c.title)} ${c.type==="gaz"? '<span class="badge b-controller">🔥 غاز</span>' : '<span class="badge b-validated">⚡ كهرباء</span>'}</h2>
       <div class="kv mb"><div>المؤسسة: <b>${esc(clientName(c.client_id))}</b></div><div>من: <b>${esc(c.start||"—")}</b> إلى: <b>${esc(c.end||"—")}</b></div></div>
       <table><tr><th>القسم</th><th>الرمز</th><th>التعيين (الخدمة)</th><th>الوحدة</th><th>السعر الوحدوي</th><th></th></tr>${lines||'<tr><td colspan="5" class="mut">لا توجد بنود أسعار بعد.</td></tr>'}</table>
       <form class="mt" onsubmit="addContractLine(event,${c.id})"><div class="row">
@@ -478,13 +492,14 @@ function vContracts(){
     <div><label>المؤسسة *</label><select name="client_id" required>${clientOpts}</select></div>
     <div><label>مرجع العقد *</label><input name="ref" required placeholder="مثال: عقد 05/2026"></div>
     <div><label>عنوان العقد *</label><input name="title" required placeholder="صيانة وتركيب شبكات الغاز والكهرباء"></div>
+    <div><label>نوع العقد *</label><select name="type"><option value="elec">⚡ كهرباء</option><option value="gaz">🔥 غاز</option></select></div>
     <div><label>تاريخ البداية</label><input name="start" type="date"></div>
     <div><label>تاريخ النهاية</label><input name="end" type="date"></div>
   </div><button class="btn">+ إضافة العقد</button></form>
   ${DB.clients.length? "" : '<p class="mut mt">أضف مؤسسة أولاً من تبويب «المؤسسات».</p>'}</div>${cards}`;
 }
 function addContract(e){ e.preventDefault(); const f=new FormData(e.target);
-  DB.contracts.push({id:uid("contract"), client_id:+f.get("client_id"), ref:f.get("ref"), title:f.get("title"), start:f.get("start"), end:f.get("end"), lines:[]});
+  DB.contracts.push({id:uid("contract"), client_id:+f.get("client_id"), ref:f.get("ref"), title:f.get("title"), type:f.get("type")||"elec", start:f.get("start"), end:f.get("end"), lines:[]});
   saveDB(); render(); }
 function addContractLine(e,cid){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts,cid);
   c.lines.push({section:f.get("section")||"MEO", code:f.get("code"), designation:f.get("designation"), unit:f.get("unit"), price:+f.get("price")});
@@ -535,13 +550,20 @@ function vInterventions(){
     <div><label>🏷 Référence Client (مرجع الزبون)</label><input name="client_ref" placeholder="Réf. client"></div>
     <div><label>أمر الخدمة (Ordre de service N°)</label><input name="os_no"></div>
     <div><label>تاريخ الأمر (Date commande)</label><input type="date" name="os_date"></div>
-    <div><label>الديستريكت (District — للغاز)</label><input name="district" placeholder="DRARIA"></div>
+    <div><label>الديستريكت (District التدخل)</label><select name="district_sel" id="callerDistrict" disabled><option value="">— اختر المديرية أولًا —</option></select></div>
+    <div><label>أو ديستريكت يدويًا (يتسجل في السجل)</label><input name="district_manual" placeholder="DRARIA"></div>
     <div><label>رقم الأتاشمو (Attachement N°)</label><input name="att_no" placeholder="11/2026"></div>
   </div><button class="btn">+ فتح التدخل</button></form>
   ${DB.contracts.length? "" : '<p class="mut mt">يلزم عقد أولاً (تبويب «العقود») — بنود الأتاشمو تُنسخ من أسعار العقد.</p>'}</div>
   <div class="card"><h2>التدخلات (${DB.interventions.length})</h2>
   ${DB.interventions.length? `<table><tr><th>المرجع</th><th>التدخل</th><th>المؤسسة</th><th>الفرقة</th><th>تاريخ الطلب</th><th>الحالة</th><th>الأتاشمو</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد تدخلات بعد.</div>`}</div>
   ${detail}`;
+}
+function learnDistrict(f, iv){
+  const dv = f.get("caller_dir")||""; const name = (iv.district||"").trim(); if(!name) return;
+  const d = DB.directions.find(x=>String(x.id)===String(dv)); if(!d) return;
+  if(!Array.isArray(d.districts)) d.districts = [];
+  if(!d.districts.some(x=>String(x.name_fr).toUpperCase() === name.toUpperCase())) d.districts.push({ name_ar: name, name_fr: name });
 }
 function callerTypeOf(f){
   const dv = f.get("caller_dir")||"";
@@ -556,8 +578,10 @@ function onDirChange(){
   const dv = document.getElementById("callerDir").value;
   const ag = document.getElementById("callerAgency");
   const d = DB.directions.find(x=>String(x.id)===String(dv));
-  if(!d){ ag.innerHTML = '<option value="">— اختر المديرية أولًا —</option>'; ag.disabled = true; return; }
+  const ds = document.getElementById("callerDistrict");
+  if(!d){ ag.innerHTML = '<option value="">— اختر المديرية أولًا —</option>'; ag.disabled = true; if(ds){ ds.innerHTML = '<option value="">— اختر المديرية أولًا —</option>'; ds.disabled = true; } return; }
   ag.disabled = false;
+  if(ds){ ds.disabled = false; ds.innerHTML = '<option value="">— اختر الديستريكت —</option>' + (d.districts||[]).map(x=>`<option value="${esc(x.name_fr)}">${esc(x.name_ar)} · ${esc(x.name_fr)}</option>`).join(""); }
   ag.innerHTML = '<option value="">— بدون وكالة محددة —</option>' + (d.agencies||[]).map(a=>`<option value="${esc(a.name_ar)}">وكالة ${esc(a.name_ar)} · ${esc(a.name_fr.replace("Agence commerciale ",""))}</option>`).join("");
   if(!(d.agencies||[]).length) ag.innerHTML = '<option value="">— لا وكالات مسجلة لهذه المديرية بعد (سجلها في «المؤسسات») —</option>';
 }
@@ -569,6 +593,8 @@ function addAgency(e, dirId){ e.preventDefault(); const f=new FormData(e.target)
   const d = DB.directions.find(x=>String(x.id)===String(dirId)); if(!d) return;
   d.agencies = d.agencies||[]; d.agencies.push({ name_ar: f.get("name_ar"), name_fr: f.get("name_fr") });
   saveDB(); render(); }
+function addDistrict(e, dirId){ e.preventDefault(); const f = new FormData(e.target); const d = DB.directions.find(x=>String(x.id)===String(dirId)); if(!d) return; if(!Array.isArray(d.districts)) d.districts = []; d.districts.push({ name_ar: f.get("name_ar"), name_fr: f.get("name_fr") }); saveDB(); render(); }
+function delDistrict(dirId, ix){ const d = DB.directions.find(x=>String(x.id)===String(dirId)); if(!d) return; d.districts.splice(ix,1); saveDB(); render(); }
 function delAgency(dirId, ix){ const d = DB.directions.find(x=>String(x.id)===String(dirId)); if(!d) return; d.agencies.splice(ix,1); saveDB(); render(); }
 function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts, +f.get("contract_id"));
   const id = uid("interv");
@@ -576,9 +602,10 @@ function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const
     team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
     caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:callerTypeOf(f), direction_id:f.get("caller_dir")||"", agency_name:f.get("caller_agency")||"",
     service_type:f.get("service_type")||"",
-    ticket:f.get("ticket")||"", client_phone:f.get("client_phone")||"", meter_no:f.get("meter_no")||"", client_ref:f.get("client_ref")||"", os_no:f.get("os_no")||"", os_date:f.get("os_date")||"", district:f.get("district")||"", att_no:f.get("att_no")||"",
+    ticket:f.get("ticket")||"", client_phone:f.get("client_phone")||"", meter_no:f.get("meter_no")||"", client_ref:f.get("client_ref")||"", os_no:f.get("os_no")||"", os_date:f.get("os_date")||"", district:(f.get("district_manual")||"").trim() || f.get("district_sel")||"", att_no:f.get("att_no")||"",
     status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
     workcard:null, controller:null, invoice_id:null });
+  learnDistrict(f, byId(DB.interventions, id));
   OPEN_IV = id; saveDB(); render(); }
 
 function linesTable(iv, editable){
@@ -925,7 +952,7 @@ function createAttachement(ivid){
 }
 function printAttachement(ivid){
   const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); const co = DB.company || {};
-  if(c && /gaz/i.test((c.ref||"") + " " + (c.title||""))){ printAttachementGaz(iv, c, byId(DB.clients, iv.client_id) || {}, co); return; }
+  if(c && (c.type === "gaz" || (!c.type && /gaz/i.test((c.ref||"") + " " + (c.title||""))))){ printAttachementGaz(iv, c, byId(DB.clients, iv.client_id) || {}, co); return; }
   const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
   const ht = Math.round((meo + four*1.15)*100)/100, tva = Math.round(ht*0.19*100)/100;
   const secTable = (section, label)=>{
