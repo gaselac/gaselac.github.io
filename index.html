@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GasElac — منصة تسيير التدخلات | غاز وكهرباء</title>
+<link rel="icon" href="logo-256.png">
+<style>
+:root{
+  --navy:#0a2540; --navy2:#0d2f52; --blue:#1b6ac9; --flame:#2f8fe8;
+  --amber:#f5a623; --amber2:#ffb93e; --bg:#eef2f7; --card:#ffffff;
+  --ink:#16283c; --muted:#6b7d90; --line:#dbe3ec; --ok:#1e9e62; --warn:#e07b1f; --bad:#d64545;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+body{font-family:"Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink); min-height:100vh}
+a{color:var(--blue)}
+header{background:linear-gradient(135deg, var(--navy) 0%, var(--navy2) 60%, #11406e 100%); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:50; box-shadow:0 2px 10px rgba(10,37,64,.35)}
+header img{width:52px; height:52px; border-radius:12px; background:#fff; padding:2px}
+header .brand h1{font-size:24px; letter-spacing:.5px}
+header .brand h1 span{color:var(--amber)}
+header .brand p{font-size:12.5px; color:#bcd2ea; margin-top:2px}
+header .spacer{flex:1}
+header .hdr-btn{background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.25); padding:8px 12px; border-radius:9px; cursor:pointer; font-size:13px}
+header .hdr-btn:hover{background:rgba(255,255,255,.22)}
+nav{display:flex; gap:6px; flex-wrap:wrap; padding:12px 20px 0}
+nav button{border:1px solid var(--line); background:#fff; color:var(--ink); padding:9px 16px; border-radius:999px; cursor:pointer; font-size:14px; font-weight:600}
+nav button.on{background:var(--navy); color:#fff; border-color:var(--navy)}
+nav button .cnt{background:var(--amber); color:#231a00; border-radius:999px; padding:0 7px; font-size:12px; margin-inline-start:5px}
+main{padding:16px 20px 40px; max-width:1240px; margin:0 auto}
+.grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px}
+.stat{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px}
+.stat .n{font-size:30px; font-weight:800; color:var(--navy)}
+.stat .l{color:var(--muted); font-size:13px; margin-top:3px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-top:14px}
+.card h2{font-size:17px; color:var(--navy); margin-bottom:12px}
+table{width:100%; border-collapse:collapse; font-size:14px}
+th,td{border-bottom:1px solid var(--line); padding:9px 8px; text-align:right; vertical-align:top}
+th{color:var(--muted); font-weight:700; font-size:12.5px; background:#f7fafc}
+tr:hover td{background:#fbfdff}
+.btn{background:var(--navy); color:#fff; border:none; padding:9px 16px; border-radius:9px; cursor:pointer; font-size:14px; font-weight:600}
+.btn:hover{background:var(--navy2)}
+.btn.amber{background:var(--amber); color:#231a00}
+.btn.blue{background:var(--blue)}
+.btn.ghost{background:#fff; color:var(--navy); border:1px solid var(--line)}
+.btn.sm{padding:5px 10px; font-size:12.5px; border-radius:7px}
+.btn.ok{background:var(--ok)} .btn.bad{background:var(--bad)} .btn.warn{background:var(--warn)}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.badge{display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:700}
+.b-new{background:#e3ecf7; color:var(--navy)} .b-dispatched{background:#fdf0d5; color:#8a5a00}
+.b-progress{background:#e0f0fd; color:#0b5cad} .b-done{background:#e2f4ea; color:#14663f}
+.b-controller{background:#f3e8fd; color:#5b21b6} .b-validated{background:#d9f2e4; color:#0d5c34}
+.b-invoiced{background:#0a2540; color:#fff} .b-returned{background:#fde3e3; color:#8f1d1d}
+form .row{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:12px}
+label{font-size:13px; color:var(--muted); display:block; margin-bottom:5px; font-weight:600}
+input,select,textarea{width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px; font-size:14px; font-family:inherit; background:#fff; color:var(--ink)}
+textarea{resize:vertical; min-height:64px}
+.mut{color:var(--muted); font-size:13px}
+.flex{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.mt{margin-top:12px} .mb{margin-bottom:12px}
+.hidden{display:none !important}
+.kv{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px 22px; font-size:14px}
+.kv b{color:var(--navy)}
+.empty{padding:26px; text-align:center; color:var(--muted)}
+@media print{ header,nav,.noprint{display:none !important} body{background:#fff} main{padding:0} .card{border:none} }
+.doc{background:#fff; padding:10px 4px}
+.doc .doc-head{display:flex; align-items:center; gap:14px; border-bottom:3px solid var(--amber); padding-bottom:10px; margin-bottom:14px}
+.doc .doc-head img{width:64px; height:64px}
+.doc h1{font-size:21px; color:var(--navy)}
+.doc .tot{font-size:16px; font-weight:800; color:var(--navy)}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-256.png" alt="GasElac">
+  <div class="brand">
+    <h1>Gas<span>Elac</span></h1>
+    <p>منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات</p>
+  </div>
+  <div class="spacer"></div>
+  <button class="hdr-btn" onclick="exportDB()">⬇ تصدير البيانات</button>
+  <button class="hdr-btn" onclick="document.getElementById('importFile').click()">⬆ استيراد</button>
+  <input type="file" id="importFile" accept=".json" class="hidden" onchange="importDB(event)">
+</header>
+
+<nav id="mainNav">
+  <button data-view="dashboard" class="on">🏠 لوحة القيادة</button>
+  <button data-view="interventions">🛠 التدخلات</button>
+  <button data-view="cards">🗂 بطاقات التدخل</button>
+  <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
+  <button data-view="invoices">🧾 الفواتير</button>
+  <button data-view="contracts">📄 العقود</button>
+  <button data-view="clients">🏢 المؤسسات</button>
+  <button data-view="teams">👷 الفرق</button>
+</nav>
+
+<main id="app"></main>
+
+<script>
+/* ============ GasElac v1 — data (localStorage) ============ */
+const DB_KEY = "gaselac_db_v1";
+let DB = loadDB();
+function loadDB(){
+  try{ const d = JSON.parse(localStorage.getItem(DB_KEY)); if(d && d.interventions) return d; }catch(e){}
+  return seedDB();
+}
+function seedDB(){
+  return {
+  company:{ name:"SPASU ZIAMA GROUP", brand:"GasElac", address:"Lot N°02 Bis Baraki, Alger",
+    rc:"16/00-1203867 B 23", nif:"00231612038671916001", nis:"002316140307754001", ai:"16140102925",
+    rib:"001 00636 0300000454/59", tel:"023 90 68 77", mob:"0660 03 59 37 — 0551 46 51 51",
+    email:"ziamagroup.sg@gmail.com", capital:"31 000 000 DA" },
+  clients:[{ id:1, name:"Sonelgaz — Direction de Distribution Gué de Constantine", contact:"Agence Commerciale Baraki",
+    phone:"", address:"Siège RN 38, Gué de Constantine, Alger", ids:"RC: 06B0805455-36/16 · NIF: 096916010012742 · AI: 16268238071" }],
+  teams:[],
+  contracts:[{ id:1, client_id:1, ref:"60/elec/2026", title:"Marché à commande (dépannage) — Électricité",
+    procedure_ref:"N°1404 du 12/04/2021", start:"2026-01-01", end:"2026-12-31",
+    lines:[
+      {section:"MEO", code:"", designation:"Pose cabla brt 220", unit:"KM", price:91465.01},
+      {section:"MEO", code:"", designation:"Reprise de brt 220", unit:"UN", price:4718.52},
+      {section:"MEO", code:"", designation:"Indemnité forfaitaire d'intervention", unit:"UN", price:8738.00},
+      {section:"FOUR", code:"", designation:"Connecteur", unit:"UN", price:250.00}
+    ]}],
+  interventions:[{ id:1, ref:"INT-0001", contract_id:1, client_id:1, team_id:null,
+    title:"Reprise de brt 220 — Travaux du 04/11/2026", site:"Baraki", date_asked:"2026-11-04",
+    ticket:"2864842", os_no:"", status:"invoiced",
+    lines:[
+      {section:"MEO", code:"", designation:"Pose cabla brt 220", unit:"KM", price:91465.01, qty_planned:0, qty_done:0},
+      {section:"MEO", code:"", designation:"Reprise de brt 220", unit:"UN", price:4718.52, qty_planned:1, qty_done:1},
+      {section:"MEO", code:"", designation:"Indemnité forfaitaire d'intervention", unit:"UN", price:8738.00, qty_planned:1, qty_done:1},
+      {section:"FOUR", code:"", designation:"Connecteur", unit:"UN", price:250.00, qty_planned:1, qty_done:1}
+    ],
+    workcard:{date_start:"2026-11-04", date_end:"2026-11-04", workers:"", description:"Reprise de brt 220", materials:"Connecteur"},
+    controller:{decision:"ok", by:"Contrôleur Sonelgaz", note:"", date:"2026-11-20"}, invoice_id:1 }],
+  invoices:[{ id:1, number:"403/2026", intervention_id:1, client_id:1, date:"2026-11-30",
+    lines:[
+      {section:"MEO", code:"", designation:"Pose cabla brt 220", unit:"KM", price:91465.01, qty:0},
+      {section:"MEO", code:"", designation:"Reprise de brt 220", unit:"UN", price:4718.52, qty:1},
+      {section:"MEO", code:"", designation:"Indemnité forfaitaire d'intervention", unit:"UN", price:8738.00, qty:1},
+      {section:"FOUR", code:"", designation:"Connecteur", unit:"UN", price:250.00, qty:1}
+    ],
+    meo_ht:13456.52, four_ht:250.00, four_markup:287.50, total_ht:13744.02, tva_rate:19, total_tva:2611.36, total_ttc:16355.38, status:"صادرة" }],
+  seq:{client:2, team:1, contract:2, interv:2, invoice:2} };
+}
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+function uid(kind){ return DB.seq[kind]++; }
+function fmt(n){ return (Math.round((+n||0)*100)/100).toLocaleString("fr-DZ"); }
+function today(){ return new Date().toISOString().slice(0,10); }
+function byId(arr,id){ return arr.find(x=>x.id===+id); }
+function clientName(id){ const c=byId(DB.clients,id); return c? c.name : "—"; }
+function teamName(id){ const t=byId(DB.teams,id); return t? t.name : "—"; }
+function esc(s){ return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+const STATUS = {
+  new:        {ar:"جديدة",          cls:"b-new"},
+  dispatched: {ar:"أُرسلت للفرقة",  cls:"b-dispatched"},
+  in_progress:{ar:"قيد الإنجاز",    cls:"b-progress"},
+  done:       {ar:"منجزة — بطاقة عملية", cls:"b-done"},
+  at_controller:{ar:"عند المراقب",  cls:"b-controller"},
+  returned:   {ar:"أرجعها المراقب", cls:"b-returned"},
+  validated:  {ar:"متحقق منها",     cls:"b-validated"},
+  invoiced:   {ar:"مفوترة",         cls:"b-invoiced"},
+};
+function badge(st){ const s=STATUS[st]||STATUS.new; return `<span class="badge ${s.cls}">${s.ar}</span>`; }
+function sectionSum(lines, section, field){ return lines.filter(l=>(l.section||"MEO")===section).reduce((a,l)=> a + (+l.price||0) * (+l[field]||0), 0); }
+function intervTotal(iv, field){ return sectionSum(iv.lines,"MEO",field) + sectionSum(iv.lines,"FOUR",field)*1.15; }
+function moneyWords(n){
+  const u=["","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize","dix-sept","dix-huit","dix-neuf"];
+  const t=["","","vingt","trente","quarante","cinquante","soixante","soixante","quatre-vingt","quatre-vingt"];
+  function two(x){ if(x<20) return u[x]; let d=Math.floor(x/10), r=x%10;
+    if(d===7||d===9){ return t[d]+"-"+u[10+r]; }
+    if(r===0) return t[d]+(d===8?"s":"");
+    if(r===1 && d!==8) return t[d]+" et un";
+    return t[d]+"-"+u[r]; }
+  function three(x){ let h=Math.floor(x/100), r=x%100; let out="";
+    if(h) out += (h>1? u[h]+" ":"")+"cent"+(h>1&&r===0?"s":"");
+    if(r) out += (out?" ":"")+two(r); return out; }
+  function words(x){ if(x===0) return "zéro"; let parts=[];
+    const M=Math.floor(x/1000000), K=Math.floor((x%1000000)/1000), R=x%1000;
+    if(M) parts.push((M>1? three(M)+" ":"")+"million"+(M>1?"s":""));
+    if(K) parts.push((K>1? three(K)+" ":"")+"mille");
+    if(R) parts.push(three(R));
+    return parts.join(" "); }
+  const di=Math.floor(n), ce=Math.round((n-di)*100);
+  return words(di)+" dinars"+(ce? " et "+words(ce)+" centimes" : "");
+}
+
+let VIEW = "dashboard";
+document.getElementById("mainNav").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-view]"); if(!b) return;
+  VIEW = b.dataset.view; render();
+});
+function render(){
+  document.querySelectorAll("#mainNav button").forEach(b=> b.classList.toggle("on", b.dataset.view===VIEW));
+  document.getElementById("ctrlCount").textContent = DB.interventions.filter(i=>i.status==="at_controller").length;
+  const app = document.getElementById("app");
+  if(VIEW==="dashboard") app.innerHTML = vDashboard();
+  else if(VIEW==="interventions") app.innerHTML = vInterventions();
+  else if(VIEW==="cards") app.innerHTML = vCards();
+  else if(VIEW==="controller") app.innerHTML = vController();
+  else if(VIEW==="invoices") app.innerHTML = vInvoices();
+  else if(VIEW==="contracts") app.innerHTML = vContracts();
+  else if(VIEW==="clients") app.innerHTML = vClients();
+  else if(VIEW==="teams") app.innerHTML = vTeams();
+}
+
+/* ============ Dashboard ============ */
+function vDashboard(){
+  const iv = DB.interventions;
+  const invTotal = DB.invoices.reduce((a,x)=>a+(+x.total_ttc||0),0);
+  const pending = iv.filter(i=>["new","dispatched","in_progress"].includes(i.status)).length;
+  const atCtrl = iv.filter(i=>i.status==="at_controller").length;
+  const validated = iv.filter(i=>i.status==="validated").length;
+  const recent = [...iv].slice(-8).reverse().map(i=>`
+    <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td>
+    <td>${esc(teamName(i.team_id))}</td><td>${badge(i.status)}</td><td>${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
+  return `
+  <div class="grid">
+    <div class="stat"><div class="n">${iv.length}</div><div class="l">مجموع التدخلات</div></div>
+    <div class="stat"><div class="n">${pending}</div><div class="l">تدخلات جارية / جديدة</div></div>
+    <div class="stat"><div class="n">${atCtrl}</div><div class="l">عند المراقب</div></div>
+    <div class="stat"><div class="n">${validated}</div><div class="l">متحقق منها — تستنى الفوترة</div></div>
+    <div class="stat"><div class="n">${fmt(invTotal)} دج</div><div class="l">مجموع الفواتير (TTC)</div></div>
+    <div class="stat"><div class="n">${DB.contracts.length}</div><div class="l">عقود نشطة</div></div>
+  </div>
+  <div class="card"><h2>آخر التدخلات</h2>
+    ${iv.length? `<table><tr><th>المرجع</th><th>التدخل</th><th>المؤسسة</th><th>الفرقة</th><th>الحالة</th><th>قيمة الأتاشمو</th></tr>${recent}</table>` : `<div class="empty">لا توجد تدخلات بعد — ابدأ من تبويب «التدخلات».</div>`}
+  </div>
+  <div class="card"><h2>سير العمل</h2>
+    <p class="mut">تدخل جديد ← أتاشمو بالأسعار الوحدوية للعقد ← إرسال للفرقة عبر واتساب ← إنجاز وبطاقة عملية ← تحقق المراقب ← فاتورة مطابقة للأتاشمو المتحقق منه.</p>
+  </div>`;
+}
+
+/* ============ Clients / Teams / Contracts ============ */
+function vClients(){
+  const rows = DB.clients.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.contact||"")}</td><td>${esc(c.phone||"")}</td><td>${esc(c.address||"")}</td>
+    <td><button class="btn sm bad" onclick="delRow('clients',${c.id})">حذف</button></td></tr>`).join("");
+  return `<div class="card"><h2>إضافة مؤسسة زبونة</h2>
+  <form onsubmit="addClient(event)"><div class="row">
+    <div><label>اسم المؤسسة *</label><input name="name" required></div>
+    <div><label>الشخص المتصل به</label><input name="contact"></div>
+    <div><label>الهاتف / واتساب</label><input name="phone"></div>
+    <div><label>العنوان</label><input name="address"></div>
+  </div><button class="btn">+ إضافة</button></form></div>
+  <div class="card"><h2>المؤسسات (${DB.clients.length})</h2>
+  ${DB.clients.length? `<table><tr><th>المؤسسة</th><th>المتصل</th><th>الهاتف</th><th>العنوان</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد مؤسسات بعد.</div>`}</div>`;
+}
+function addClient(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.clients.push({id:uid("client"), name:f.get("name"), contact:f.get("contact"), phone:f.get("phone"), address:f.get("address")});
+  saveDB(); render(); }
+
+function vTeams(){
+  const rows = DB.teams.map(t=>`<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.leader||"")}</td><td>${esc(t.specialty||"")}</td><td>${esc(t.whatsapp||"")}</td>
+    <td><button class="btn sm bad" onclick="delRow('teams',${t.id})">حذف</button></td></tr>`).join("");
+  return `<div class="card"><h2>إضافة فرقة تدخل</h2>
+  <form onsubmit="addTeam(event)"><div class="row">
+    <div><label>اسم الفرقة *</label><input name="name" required placeholder="مثال: فرقة الغاز 1"></div>
+    <div><label>رئيس الفرقة</label><input name="leader"></div>
+    <div><label>التخصص</label><select name="specialty"><option>غاز</option><option>كهرباء</option><option>غاز وكهرباء</option></select></div>
+    <div><label>واتساب الفرقة (بصيغة دولية) *</label><input name="whatsapp" required placeholder="213xxxxxxxxx"></div>
+  </div><button class="btn">+ إضافة</button></form></div>
+  <div class="card"><h2>الفرق (${DB.teams.length})</h2>
+  ${DB.teams.length? `<table><tr><th>الفرقة</th><th>الرئيس</th><th>التخصص</th><th>واتساب</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فرق بعد.</div>`}</div>`;
+}
+function addTeam(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.teams.push({id:uid("team"), name:f.get("name"), leader:f.get("leader"), specialty:f.get("specialty"), whatsapp:String(f.get("whatsapp")).replace(/\D/g,"")});
+  saveDB(); render(); }
+
+function vContracts(){
+  const cards = DB.contracts.map(c=>{
+    const lines = c.lines.map((l,ix)=>`<tr><td>${(l.section||"MEO")==="FOUR"? "B — Fourniture":"A — Mise en œuvre"}</td><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)} دج</td>
+      <td><button class="btn sm bad" onclick="delContractLine(${c.id},${ix})">حذف</button></td></tr>`).join("");
+    return `<div class="card"><h2>📄 ${esc(c.ref)} — ${esc(c.title)}</h2>
+      <div class="kv mb"><div>المؤسسة: <b>${esc(clientName(c.client_id))}</b></div><div>من: <b>${esc(c.start||"—")}</b> إلى: <b>${esc(c.end||"—")}</b></div></div>
+      <table><tr><th>القسم</th><th>الرمز</th><th>التعيين (الخدمة)</th><th>الوحدة</th><th>السعر الوحدوي</th><th></th></tr>${lines||'<tr><td colspan="5" class="mut">لا توجد بنود أسعار بعد.</td></tr>'}</table>
+      <form class="mt" onsubmit="addContractLine(event,${c.id})"><div class="row">
+        <div><label>القسم</label><select name="section"><option value="MEO">A — Mise en œuvre (أشغال)</option><option value="FOUR">B — Fourniture (توريدات)</option></select></div>
+        <div><label>الرمز</label><input name="code" placeholder="1.01"></div>
+        <div><label>التعيين *</label><input name="designation" required placeholder="مثال: تركيب أنبوب غاز DN32"></div>
+        <div><label>الوحدة</label><input name="unit" placeholder="م / وحدة / يوم"></div>
+        <div><label>السعر الوحدوي (دج) *</label><input name="price" type="number" step="0.01" required></div>
+      </div><button class="btn sm blue">+ إضافة بند سعر</button>
+      <button class="btn sm bad" type="button" onclick="delRow('contracts',${c.id})">حذف العقد</button></form>
+    </div>`;}).join("");
+  const clientOpts = DB.clients.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  return `<div class="card"><h2>إضافة عقد</h2>
+  <form onsubmit="addContract(event)"><div class="row">
+    <div><label>المؤسسة *</label><select name="client_id" required>${clientOpts}</select></div>
+    <div><label>مرجع العقد *</label><input name="ref" required placeholder="مثال: عقد 05/2026"></div>
+    <div><label>عنوان العقد *</label><input name="title" required placeholder="صيانة وتركيب شبكات الغاز والكهرباء"></div>
+    <div><label>تاريخ البداية</label><input name="start" type="date"></div>
+    <div><label>تاريخ النهاية</label><input name="end" type="date"></div>
+  </div><button class="btn">+ إضافة العقد</button></form>
+  ${DB.clients.length? "" : '<p class="mut mt">أضف مؤسسة أولاً من تبويب «المؤسسات».</p>'}</div>${cards}`;
+}
+function addContract(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.contracts.push({id:uid("contract"), client_id:+f.get("client_id"), ref:f.get("ref"), title:f.get("title"), start:f.get("start"), end:f.get("end"), lines:[]});
+  saveDB(); render(); }
+function addContractLine(e,cid){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts,cid);
+  c.lines.push({section:f.get("section")||"MEO", code:f.get("code"), designation:f.get("designation"), unit:f.get("unit"), price:+f.get("price")});
+  saveDB(); render(); }
+function delContractLine(cid,ix){ const c=byId(DB.contracts,cid); c.lines.splice(ix,1); saveDB(); render(); }
+function delRow(kind,id){ if(!confirm("تأكيد الحذف؟")) return; DB[kind]=DB[kind].filter(x=>x.id!==id); saveDB(); render(); }
+
+/* ============ Interventions ============ */
+let OPEN_IV = null;
+function vInterventions(){
+  const contractOpts = DB.contracts.map(c=>`<option value="${c.id}">${esc(c.ref)} — ${esc(clientName(c.client_id))}</option>`).join("");
+  const teamOpts = DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
+  const rows = [...DB.interventions].reverse().map(i=>`
+    <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td><td>${esc(teamName(i.team_id))}</td>
+    <td>${esc(i.date_asked||"")}</td><td>${badge(i.status)}</td><td>${fmt(intervTotal(i,"qty_done"))} دج</td>
+    <td><button class="btn sm" onclick="OPEN_IV=${i.id}; render()">فتح</button></td></tr>`).join("");
+  let detail = "";
+  if(OPEN_IV){ const iv = byId(DB.interventions, OPEN_IV); if(iv) detail = vIntervDetail(iv); }
+  return `<div class="card"><h2>فتح تدخل جديد</h2>
+  <form onsubmit="addInterv(event)"><div class="row">
+    <div><label>العقد *</label><select name="contract_id" required>${contractOpts}</select></div>
+    <div><label>الفرقة المكلفة</label><select name="team_id"><option value="">— لاحقاً —</option>${teamOpts}</select></div>
+    <div><label>عنوان التدخل *</label><input name="title" required placeholder="مثال: إصلاح تسرب غاز — حي ..."></div>
+    <div><label>الموقع / العنوان</label><input name="site"></div>
+    <div><label>تاريخ الطلب</label><input name="date_asked" type="date" value="${today()}"></div>
+    <div><label>رقم التذكرة (Ticket)</label><input name="ticket" placeholder="2864842"></div>
+    <div><label>أمر الخدمة (Ordre de service N°)</label><input name="os_no"></div>
+  </div><button class="btn">+ فتح التدخل</button></form>
+  ${DB.contracts.length? "" : '<p class="mut mt">يلزم عقد أولاً (تبويب «العقود») — بنود الأتاشمو تُنسخ من أسعار العقد.</p>'}</div>
+  <div class="card"><h2>التدخلات (${DB.interventions.length})</h2>
+  ${DB.interventions.length? `<table><tr><th>المرجع</th><th>التدخل</th><th>المؤسسة</th><th>الفرقة</th><th>تاريخ الطلب</th><th>الحالة</th><th>الأتاشمو</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد تدخلات بعد.</div>`}</div>
+  ${detail}`;
+}
+function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts, +f.get("contract_id"));
+  const id = uid("interv");
+  DB.interventions.push({ id, ref:"INT-"+String(id).padStart(4,"0"), contract_id:c.id, client_id:c.client_id,
+    team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
+    ticket:f.get("ticket")||"", os_no:f.get("os_no")||"",
+    status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
+    workcard:null, controller:null, invoice_id:null });
+  OPEN_IV = id; saveDB(); render(); }
+
+function linesTable(iv, editable){
+  function secRows(section, label){
+    const ls = iv.lines.map((l,ix)=>({l,ix})).filter(x=>(x.l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(({l,ix})=>`<tr>
+      <td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td>
+      <td>${editable? `<input type="number" step="0.01" min="0" value="${l.qty_planned}" style="width:90px" onchange="setQty(${iv.id},${ix},'qty_planned',this.value)">` : fmt(l.qty_planned)}</td>
+      <td>${editable? `<input type="number" step="0.01" min="0" value="${l.qty_done}" style="width:90px" onchange="setQty(${iv.id},${ix},'qty_done',this.value)">` : fmt(l.qty_done)}</td>
+      <td><b>${fmt((+l.price)*(+l.qty_done))}</b></td></tr>`).join("");
+    const sub = sectionSum(iv.lines, section, "qty_done");
+    return `<tr><td colspan="7" style="background:#eef2f7"><b>${label}</b></td></tr>${rows}
+      <tr><td colspan="6">مجموع ${label}</td><td><b>${fmt(sub)} دج</b></td></tr>`;
+  }
+  const four = sectionSum(iv.lines,"FOUR","qty_done");
+  return `<table><tr><th>الرمز</th><th>التعيين</th><th>الوحدة</th><th>السعر (دج)</th><th>كمية مخططة</th><th>كمية منجزة</th><th>المبلغ (دج)</th></tr>
+  ${secRows("MEO","A — Mise en œuvre (الأشغال)")}
+  ${secRows("FOUR","B — Fourniture (التوريدات)")}
+  ${four? `<tr><td colspan="6">توريدات +15%</td><td><b>${fmt(four*1.15)} دج</b></td></tr>`:""}
+  <tr><td colspan="6"><b>مجموع الأتاشمو HT (على المنجز)</b></td><td><b>${fmt(intervTotal(iv,"qty_done"))} دج</b></td></tr></table>`;
+}
+function setQty(ivid, ix, field, v){ const iv=byId(DB.interventions, ivid); iv.lines[ix][field]=+v||0; saveDB(); render(); }
+function setStatus(ivid, st){ const iv=byId(DB.interventions, ivid); iv.status=st; saveDB(); render(); }
+
+function vIntervDetail(iv){
+  const c = byId(DB.contracts, iv.contract_id);
+  const editable = !["validated","invoiced"].includes(iv.status);
+  const team = byId(DB.teams, iv.team_id);
+  let actions = "";
+  if(iv.status==="new" && team) actions += `<button class="btn amber" onclick="dispatchWA(${iv.id})">📲 إرسال الأتاشمو للفرقة (واتساب)</button>`;
+  if(iv.status==="dispatched") actions += `<button class="btn blue" onclick="setStatus(${iv.id},'in_progress')">بدء الإنجاز</button>`;
+  if(iv.status==="in_progress" || iv.status==="returned") actions += `<button class="btn ok" onclick="saveWorkcard(${iv.id})">حفظ بطاقة العملية وإرسالها للمراقب</button>`;
+  if(iv.status==="validated" && !iv.invoice_id) actions += `<button class="btn amber" onclick="makeInvoice(${iv.id})">🧾 إنشاء فاتورة مطابقة</button>`;
+  actions += `<button class="btn ghost" onclick="printAttachement(${iv.id})">🖨 طباعة الأتاشمو</button>`;
+  if(iv.invoice_id) actions += `<button class="btn ghost" onclick="VIEW='invoices'; render()">عرض الفاتورة</button>`;
+  const wc = iv.workcard || {};
+  return `<div class="card" id="ivDetail"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
+    <div class="kv mb">
+      <div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div>
+      <div>العقد: <b>${esc(c? c.ref : "—")}</b></div>
+      <div>الفرقة: <b>${esc(teamName(iv.team_id))}</b></div>
+      <div>الموقع: <b>${esc(iv.site||"—")}</b></div>
+      <div>تاريخ الطلب: <b>${esc(iv.date_asked||"—")}</b></div>
+    </div>
+    <h2>الأتاشمو — بنود الأسعار الوحدوية</h2>
+    ${linesTable(iv, editable)}
+    <div class="card" style="background:#f7fafc"><h2>بطاقة العملية (تُملأ بعد الإنجاز)</h2>
+      <div class="row">
+        <div><label>تاريخ بداية الأشغال</label><input type="date" id="wc_start" value="${esc(wc.date_start||"")}"></div>
+        <div><label>تاريخ نهاية الأشغال</label><input type="date" id="wc_end" value="${esc(wc.date_end||"")}"></div>
+        <div><label>العمال المشاركون</label><input id="wc_workers" value="${esc(wc.workers||"")}" placeholder="الأسماء"></div>
+      </div>
+      <div class="row">
+        <div><label>وصف الأشغال المنجزة</label><textarea id="wc_desc">${esc(wc.description||"")}</textarea></div>
+        <div><label>المواد المستعملة</label><textarea id="wc_mat">${esc(wc.materials||"")}</textarea></div>
+      </div>
+      ${iv.controller? `<p class="mut">قرار المراقب: <b>${iv.controller.decision==="ok"? "✅ قبول" : "↩ إرجاع"}</b> — ${esc(iv.controller.by||"")} (${esc(iv.controller.date||"")}) ${iv.controller.note? " — "+esc(iv.controller.note) : ""}</p>` : ""}
+    </div>
+    <div class="flex mt">${actions}
+      <button class="btn ghost" onclick="OPEN_IV=null; render()">إغلاق</button>
+    </div></div>`;
+}
+function saveWorkcard(ivid){
+  const iv = byId(DB.interventions, ivid);
+  iv.workcard = { date_start:document.getElementById("wc_start").value, date_end:document.getElementById("wc_end").value,
+    workers:document.getElementById("wc_workers").value, description:document.getElementById("wc_desc").value,
+    materials:document.getElementById("wc_mat").value };
+  iv.status = "at_controller"; saveDB(); render();
+  alert("تم حفظ بطاقة العملية — التدخل الآن عند المراقب للتحقق.");
+}
+function dispatchWA(ivid){
+  const iv = byId(DB.interventions, ivid); const team = byId(DB.teams, iv.team_id);
+  if(!team || !team.whatsapp){ alert("الفرقة بلا رقم واتساب."); return; }
+  const lines = iv.lines.filter(l=>(+l.qty_planned)>0).map(l=>`• ${l.designation} — كمية مخططة: ${l.qty_planned} ${l.unit}`).join("\n");
+  const msg = `🔧 GasElac — مهمة تدخل جديدة\nالمرجع: ${iv.ref}\nالتدخل: ${iv.title}\nالمؤسسة: ${clientName(iv.client_id)}\nالموقع: ${iv.site||"—"}\nتاريخ الطلب: ${iv.date_asked||"—"}\n\nبنود الأتاشمو:\n${lines||"• (تُحدد الكميات في الموقع)"}\n\nعند إتمام الأشغال، املؤوا بطاقة العملية وأرجعوها للمكتب.`;
+  window.open("https://wa.me/"+team.whatsapp+"?text="+encodeURIComponent(msg), "_blank");
+  iv.status = "dispatched"; saveDB(); render();
+}
+
+/* ============ Controller ============ */
+function vController(){
+  const queue = DB.interventions.filter(i=>i.status==="at_controller");
+  const cards = queue.map(iv=>`<div class="card"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
+    <div class="kv mb"><div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div><div>الفرقة: <b>${esc(teamName(iv.team_id))}</b></div>
+    <div>قيمة الأتاشمو: <b>${fmt(intervTotal(iv,"qty_done"))} دج</b></div></div>
+    ${linesTable(iv, false)}
+    ${iv.workcard? `<p class="mt mut">بطاقة العملية: من ${esc(iv.workcard.date_start||"—")} إلى ${esc(iv.workcard.date_end||"—")} — العمال: ${esc(iv.workcard.workers||"—")}<br>${esc(iv.workcard.description||"")}</p>`:""}
+    <div class="row mt"><div><label>اسم المراقب</label><input id="ctrl_by_${iv.id}"></div>
+    <div><label>ملاحظة</label><input id="ctrl_note_${iv.id}"></div></div>
+    <div class="flex"><button class="btn ok" onclick="ctrlDecision(${iv.id},true)">✅ تحقق — الأتاشمو مطابق</button>
+    <button class="btn bad" onclick="ctrlDecision(${iv.id},false)">↩ إرجاع للفرقة</button></div></div>`).join("");
+  return cards || `<div class="card"><div class="empty">لا توجد تدخلات في انتظار تحقق المراقب.</div></div>`;
+}
+function ctrlDecision(ivid, ok){
+  const iv = byId(DB.interventions, ivid);
+  iv.controller = { decision: ok? "ok":"return", by: document.getElementById("ctrl_by_"+ivid).value,
+    note: document.getElementById("ctrl_note_"+ivid).value, date: today() };
+  iv.status = ok? "validated" : "returned"; saveDB(); render();
+}
+
+/* ============ Invoices ============ */
+function makeInvoice(ivid){
+  const iv = byId(DB.interventions, ivid);
+  const id = uid("invoice");
+  const lines = iv.lines.filter(l=>(+l.qty_done)>0).map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty:+l.qty_done}));
+  const meo = sectionSum(iv.lines,"MEO","qty_done");
+  const four = sectionSum(iv.lines,"FOUR","qty_done");
+  const ht = Math.round((meo + four*1.15)*100)/100;
+  const tva = Math.round(ht*0.19*100)/100;
+  DB.invoices.push({ id, number:String(id).padStart(3,"0")+"/"+new Date().getFullYear(),
+    intervention_id: iv.id, client_id: iv.client_id, date: today(), lines,
+    meo_ht: meo, four_ht: four, four_markup: Math.round(four*1.15*100)/100,
+    total_ht: ht, tva_rate: 19, total_tva: tva, total_ttc: ht+tva, status:"صادرة" });
+  iv.invoice_id = id; iv.status = "invoiced"; saveDB(); VIEW="invoices"; render();
+}
+function vInvoices(){
+  const rows = [...DB.invoices].reverse().map(f=>{ const iv=byId(DB.interventions, f.intervention_id);
+    return `<tr><td><b>${esc(f.number)}</b></td><td>${esc(f.date)}</td><td>${esc(clientName(f.client_id))}</td>
+    <td>${esc(iv? iv.ref : "")}</td><td>${fmt(f.total_ht)}</td><td>${fmt(f.total_tva)}</td><td><b>${fmt(f.total_ttc)}</b></td>
+    <td><button class="btn sm" onclick="printInvoice(${f.id})">🖨 طباعة</button></td></tr>`;}).join("");
+  return `<div class="card"><h2>الفواتير المطابقة (${DB.invoices.length})</h2>
+  ${DB.invoices.length? `<table><tr><th>الرقم</th><th>التاريخ</th><th>المؤسسة</th><th>التدخل</th><th>HT</th><th>TVA 19%</th><th>TTC (دج)</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فواتير بعد — تُنشأ من تدخل «متحقق منه».</div>`}</div>`;
+}
+
+/* ============ Print documents ============ */
+function docHead(title){
+  return `<div class="doc"><div class="doc-head"><img src="logo-256.png"><div>
+  <h1>GasElac — غاز إيلاك</h1><p>صيانة وتركيب شبكات الغاز والكهرباء للمؤسسات</p></div>
+  <div style="flex:1"></div><div><b>${title}</b></div></div>`;
+}
+function printDoc(html){
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>GasElac</title>
+  <style>body{font-family:'Segoe UI',Tahoma,Arial; color:#16283c; padding:24px} table{width:100%; border-collapse:collapse; font-size:14px}
+  th,td{border:1px solid #b9c6d4; padding:8px; text-align:right} th{background:#eef2f7}
+  .doc-head{display:flex; align-items:center; gap:14px; border-bottom:3px solid #f5a623; padding-bottom:10px; margin-bottom:14px}
+  .doc-head img{width:64px; height:64px} h1{font-size:21px; color:#0a2540; margin:0} .tot{font-size:16px; font-weight:800; color:#0a2540}
+  .kv{display:grid; grid-template-columns:1fr 1fr; gap:6px 22px; font-size:14px; margin-bottom:12px}</style></head>
+  <body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+function attachementRows(iv){
+  return iv.lines.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td>
+  <td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+}
+function printAttachement(ivid){
+  const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); const co = DB.company || {};
+  const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
+  const ht = Math.round((meo + four*1.15)*100)/100, tva = Math.round(ht*0.19*100)/100;
+  const secTable = (section, label)=>{
+    const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
+  };
+  printDoc(`<div dir="ltr">
+  <div class="doc-head"><img src="logo-256.png"><div>
+  <h1>${esc(clientName(iv.client_id))}</h1><p>Attachement — كشف الأشغال المنجزة</p></div>
+  <div style="flex:1"></div><div><b>ATTACHEMENT</b><br>${esc(iv.date_asked||"")}</div></div>
+  <div class="kv" style="direction:ltr; text-align:left">
+    <div>Entreprise: <b>${esc(co.name||"")}</b></div>
+    <div>REF marché à commande: <b>${esc(c? c.ref:"—")}</b></div>
+    <div>Référence procédure: <b>${esc(c? (c.procedure_ref||"—"):"—")}</b></div>
+    <div>L'affaire: <b>${esc(iv.title)}</b></div>
+    <div>Ticket: <b>${esc(iv.ticket||"—")}</b></div>
+    <div>Ordre de service N°: <b>${esc(iv.os_no||"—")}</b></div>
+  </div>
+  ${secTable("MEO","A- Mise en œuvre")}
+  ${secTable("FOUR","B- Fourniture")}
+  <table style="margin-top:12px; width:50%; margin-left:auto">
+    <tr><td><b>MONTANT HT</b></td><td><b>${fmt(ht)}</b></td></tr>
+    <tr><td>TVA 19%</td><td>${fmt(tva)}</td></tr>
+    <tr><td><b>TOTAL TTC</b></td><td><b>${fmt(ht+tva)}</b></td></tr>
+  </table>
+  <table style="margin-top:30px; border:none"><tr style="border:none">
+    <td style="border:none; text-align:center"><b>Directeur d'agence</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Contrôleur</b><br>${esc(iv.controller? (iv.controller.by||"") : "")}<br>........................</td>
+    <td style="border:none; text-align:center"><b>L'entreprise</b><br><br>........................</td>
+  </tr></table></div>`);
+}
+function printInvoice(fid){
+  const f = byId(DB.invoices, fid); const iv = byId(DB.interventions, f.intervention_id); const co = DB.company || {};
+  const cl = byId(DB.clients, f.client_id);
+  const secTable = (section, label)=>{
+    const ls = (f.lines||[]).filter(l=>(l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty)}</td><td>${fmt(l.price*l.qty)}</td></tr>`).join("");
+    return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? (f.meo_ht||0) : (f.four_markup||0))}</b></td></tr></table>`;
+  };
+  printDoc(`<div dir="ltr">
+  <div class="doc-head"><img src="logo-256.png"><div>
+  <h1>${esc(co.name||"ZIAMA GROUP")}</h1>
+  <p>Capital social: ${esc(co.capital||"")} — ${esc(co.address||"")}<br>
+  RC: ${esc(co.rc||"")} · NIF: ${esc(co.nif||"")} · NIS: ${esc(co.nis||"")} · AI: ${esc(co.ai||"")}<br>
+  RIB: ${esc(co.rib||"")} · Tél/Fax: ${esc(co.tel||"")} · Mob: ${esc(co.mob||"")} · ${esc(co.email||"")}</p></div></div>
+  <div class="kv" style="direction:ltr; text-align:left">
+    <div>Client: <b>${esc(cl? cl.name:"")}</b></div>
+    <div>Adresse: <b>${esc(cl? (cl.address||""):"")}</b></div>
+    <div>${esc(cl? (cl.ids||""):"")}</div>
+    <div>Objet: <b>${esc(iv? iv.title:"")}</b></div>
+  </div>
+  <h2 style="text-align:center; color:#0a2540">FACTURE ${esc(f.number)} — ${esc(f.date)}</h2>
+  ${secTable("MEO","A- MISE EN ŒUVRE")}
+  ${secTable("FOUR","B- FOURNITURE")}
+  <table style="margin-top:12px; width:50%; margin-left:auto">
+    <tr><td><b>MONTANT HT</b></td><td><b>${fmt(f.total_ht)}</b></td></tr>
+    <tr><td>TVA 19%</td><td>${fmt(f.total_tva)}</td></tr>
+    <tr><td><b>TOTAL TTC</b></td><td><b>${fmt(f.total_ttc)}</b></td></tr>
+  </table>
+  <p style="margin-top:16px">Arrêtée la présente facture à la somme de: <b>${esc(moneyWords(f.total_ttc))}</b></p>
+  <p>Facture conforme à l'attachement vérifié par le contrôleur le ${esc(iv && iv.controller? iv.controller.date : "")}.</p></div>`);
+}
+
+/* ============ Cartes d'intervention (بطاقات التدخل) ============ */
+function vCards(){
+  const list = DB.interventions.slice().sort((a,b)=> (b.date_asked||"").localeCompare(a.date_asked||""));
+  return `<div class="card"><h3>🗂 سجل بطاقات التدخل (${list.length})</h3>
+  <p class="muted">كل تدخل عندو بطاقة تدخل رسمية: تسجل فيها تفاصيل العمل المنجز في الميدان (التواريخ، العمال، وصف الأشغال، المواد المستعملة) — هي الوثيقة اللي تبنى عليها الأتاشمو عند المراقب.</p>
+  ${list.length? "" : '<p class="muted">لا توجد بطاقات بعد — أنشئ أول تدخل من صفحة «التدخلات».</p>'}
+  ${list.map(iv=>{ const w = iv.workcard||{}; return `<div class="row">
+    <div class="grow"><b>${esc(iv.ref)}</b> — ${esc(iv.title)}<br>
+    <span class="muted">${esc(clientName(iv.client_id))} · ${esc(iv.site||"")} · طلب: ${esc(iv.date_asked||"—")} · تذكرة: ${esc(iv.ticket||"—")}</span><br>
+    <span class="muted">التنفيذ: ${esc(w.date_start||"—")} ← ${esc(w.date_end||"—")} · العمال: ${esc(w.workers||"—")}</span></div>
+    <span class="badge b-${iv.status}">${STATUS[iv.status]}</span>
+    <button class="btn sm" onclick="openInterv(${iv.id})">✏ تعبئة البطاقة</button>
+    <button class="btn sm alt" onclick="printFiche(${iv.id})">🖨 بطاقة التدخل</button>
+  </div>`; }).join("")}
+  </div>`;
+}
+function printFiche(ivid){
+  const iv = byId(DB.interventions, ivid); const co = DB.company||{}; const w = iv.workcard||{};
+  const t = byId(DB.teams, iv.team_id);
+  printDoc(`<div dir="ltr">
+  <div class="doc-head"><img src="logo-256.png"><div>
+  <h1>${esc(co.name||"ZIAMA GROUP")} — GasElac</h1><p>${esc(co.address||"")} · ${esc(co.email||"")}</p></div>
+  <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>بطاقة تدخل<br><b>${esc(iv.ref)}</b></div></div>
+  <div class="kv" style="direction:ltr; text-align:left">
+    <div>Client: <b>${esc(clientName(iv.client_id))}</b></div>
+    <div>Intervention: <b>${esc(iv.title)}</b></div>
+    <div>Site: <b>${esc(iv.site||"")}</b></div>
+    <div>Ticket: <b>${esc(iv.ticket||"—")}</b> · Ordre de service: <b>${esc(iv.os_no||"—")}</b></div>
+    <div>Date de la demande: <b>${esc(iv.date_asked||"")}</b></div>
+    <div>Équipe: <b>${esc(t? t.name : "—")}</b></div>
+    <div>Exécution: du <b>${esc(w.date_start||"")}</b> au <b>${esc(w.date_end||"")}</b></div>
+    <div>Intervenants: <b>${esc(w.workers||"")}</b></div>
+  </div>
+  <p><b>Description des travaux réalisés:</b></p><p>${esc(w.description||"")}</p>
+  <p><b>Matériel / fournitures utilisés:</b></p><p>${esc(w.materials||"")}</p>
+  <table style="margin-top:34px; border:none"><tr style="border:none">
+    <td style="border:none; text-align:center"><b>L'équipe</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Le client</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Le contrôleur</b><br><br>........................</td>
+  </tr></table></div>`);
+}
+
+/* ============ Export / Import ============ */
+function exportDB(){
+  const a = document.createElement("a");
+  a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(DB, null, 1));
+  a.download = "gaselac-backup-" + today() + ".json"; a.click();
+}
+function importDB(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const r = new FileReader();
+  r.onload = ()=>{ try{ const d = JSON.parse(r.result); if(d && d.interventions){ DB = d; saveDB(); render(); alert("تم استيراد البيانات."); } else alert("ملف غير صالح."); }catch(e){ alert("ملف غير صالح."); } };
+  r.readAsText(file);
+}
+
+render();
+</script>
+</body>
+</html>
