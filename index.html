@@ -230,20 +230,30 @@ function vDashboard(){
   const pending = iv.filter(i=>["new","dispatched","in_progress"].includes(i.status)).length;
   const atCtrl = iv.filter(i=>i.status==="at_controller").length;
   const validated = iv.filter(i=>i.status==="validated").length;
+  const waitCA = iv.filter(i=>i.status==="validated").reduce((a,x)=>a + Math.round(intervTotal(x,"qty_done")*1.19*100)/100, 0);
+  const STAGE_ICONS = [["new","🆕"],["dispatched","📤"],["in_progress","🛠"],["done","📋"],["at_controller","✍️"],["validated","✅"],["invoiced","🧾"]];
+  const stageIcons = st => { const order = ["new","dispatched","in_progress","done","at_controller","validated","invoiced"];
+    const cur = st === "returned" ? 4 : Math.max(0, order.indexOf(st));
+    return STAGE_ICONS.map(([k,ic],ix)=>`<span title="${STATUS[k].ar}" style="opacity:${ix<=cur? 1 : .25}; ${ix===cur? "font-size:17px; text-decoration:underline" : ""}">${st==="returned" && ix===4? "↩️" : ic}</span>`).join(" › "); };
   const recent = [...iv].slice(-8).reverse().map(i=>`
     <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td>
-    <td>${esc(teamName(i.team_id))}</td><td>${badge(i.status)}</td><td>${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
+    <td>${badge(i.status)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span></td>
+    <td>${esc(i.sent_controller_at || (i.workcard? (i.workcard.date_end||"—") : "—"))}</td>
+    <td>${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
   return `
   <div class="grid">
     <div class="stat"><div class="n">${iv.length}</div><div class="l">مجموع التدخلات</div></div>
     <div class="stat"><div class="n">${pending}</div><div class="l">تدخلات جارية / جديدة</div></div>
     <div class="stat"><div class="n">${atCtrl}</div><div class="l">عند المراقب</div></div>
-    <div class="stat"><div class="n">${validated}</div><div class="l">متحقق منها — تستنى الفوترة</div></div>
-    <div class="stat"><div class="n">${fmt(invTotal)} دج</div><div class="l">مجموع الفواتير (TTC)</div></div>
+    <div class="stat"><div class="n">${validated}</div><div class="l">عدد الأشغال المنتظرة للفوترة</div></div>
+    <div class="stat"><div class="n">${fmt(waitCA)} دج</div><div class="l">رقم الأعمال المنتظر للفوترة (TTC)</div></div>
+    <div class="stat"><div class="n">${fmt(invTotal)} دج</div><div class="l">رقم الأعمال المفوتر (TTC)</div></div>
+    <div class="stat"><div class="n">${fmt(Math.round((invTotal+waitCA)*100)/100)} دج</div><div class="l">رقم الأعمال الإجمالي (TTC)</div></div>
     <div class="stat"><div class="n">${DB.contracts.length}</div><div class="l">عقود نشطة</div></div>
   </div>
-  <div class="card"><h2>آخر التدخلات</h2>
-    ${iv.length? `<table><tr><th>المرجع</th><th>التدخل</th><th>المؤسسة</th><th>الفرقة</th><th>الحالة</th><th>قيمة الأتاشمو</th></tr>${recent}</table>` : `<div class="empty">لا توجد تدخلات بعد — ابدأ من تبويب «التدخلات».</div>`}
+  <div class="card"><h2>📋 جدول متابعة الأشغال — الحالة والمرحلة</h2>
+    <p class="mut">كل شغل يبان بمرحلته بالأيقونات: 🆕 جديدة › 📤 للفرقة › 🛠 قيد الإنجاز › 📋 بطاقة عملية › ✍️ عند المراقب للإمضاء › ✅ متحقق منها (تستنى الفوترة) › 🧾 مفوترة. الأيقونة المُسطّرة هي المرحلة الحالية، وتاريخ الإرسال للمراقب يتسجل وحده نهار تتبعث الأتاشمو.</p>
+    ${iv.length? `<table><tr><th>المرجع</th><th>الشغل</th><th>المؤسسة</th><th>الحالة والمرحلة</th><th>تاريخ الإرسال للمراقب</th><th>قيمة الأتاشمو</th></tr>${recent}</table>` : `<div class="empty">لا توجد تدخلات بعد — ابدأ من تبويب «التدخلات».</div>`}
   </div>
   <div class="card"><h2>سير العمل</h2>
     <p class="mut">تدخل جديد ← أتاشمو بالأسعار الوحدوية للعقد ← إرسال للفرقة عبر واتساب ← إنجاز وبطاقة عملية ← تحقق المراقب ← فاتورة مطابقة للأتاشمو المتحقق منه.</p>
@@ -473,7 +483,7 @@ function saveWorkcard(ivid){
     intervenant_name:(document.getElementById("wc_interv")||{}).value||"", intervenant_phone:(document.getElementById("wc_interv_phone")||{}).value||"",
     workers:document.getElementById("wc_workers").value, description:document.getElementById("wc_desc").value,
     materials:document.getElementById("wc_mat").value };
-  iv.status = "at_controller"; saveDB(); render();
+  iv.status = "at_controller"; iv.sent_controller_at = today(); saveDB(); render();
   alert("تم حفظ بطاقة العملية — التدخل الآن عند المراقب للتحقق.");
 }
 function dispatchWA(ivid){
@@ -503,7 +513,7 @@ function ctrlDecision(ivid, ok){
   const iv = byId(DB.interventions, ivid);
   iv.controller = { decision: ok? "ok":"return", by: document.getElementById("ctrl_by_"+ivid).value,
     note: document.getElementById("ctrl_note_"+ivid).value, date: today() };
-  iv.status = ok? "validated" : "returned"; saveDB(); render();
+  iv.status = ok? "validated" : "returned"; if(ok) iv.validated_at = today(); saveDB(); render();
 }
 
 /* ============ Invoices ============ */
