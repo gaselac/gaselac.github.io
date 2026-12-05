@@ -579,6 +579,7 @@ function vContracts(){
     </div>`;}).join("");
   const clientOpts = DB.clients.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
   return `<div class="card"><h2>📁 وثائق المديرية</h2><div class="row"><button class="btn blue" onclick="goView('documents')">📁 مكتبة وثائق المؤسسة</button></div></div>
+  ${vTenders()}
   <div class="card"><h2>إضافة عقد</h2>
   <form onsubmit="addContract(event)"><div class="row">
     <div><label>المؤسسة *</label><select name="client_id" required>${clientOpts}</select></div>
@@ -976,6 +977,111 @@ function addSupplier(ev){ ev.preventDefault();
     email: document.getElementById("sup_email").value.trim(), notes: document.getElementById("sup_notes").value.trim() });
   saveDB(); render(); }
 function delSupplier(id){ if(!confirm("تحذف هذا المورد؟")) return; DB.suppliers = DB.suppliers.filter(s => s.id !== id); saveDB(); render(); }
+
+/* ===== دراسة الصفقات العمومية ===== */
+function mergeTenders(){ if(!Array.isArray(DB.tenders)) DB.tenders = []; }
+mergeTenders();
+let OPEN_TENDER = null;
+const TENDER_DOCS = ["السجل التجاري (RC)", "رقم التعريف الجبائي (NIF)", "رقم التعريف الإحصائي (NIS)", "شهادة النشاط (AI)", "صحيفة السوابق القضائية", "شهادة CNAS", "شهادة CACOBATH", "شهادة عدم الإفلاس", "الحصيلة المالية (Bilan)", "شهادات حسن الإنجاز / مراجع", "قائمة العتاد", "قائمة الموارد البشرية", "كشف بنكي (RIB)", "دفتر الشروط ممهور وموقّع"];
+function addTender(ev){ ev.preventDefault(); const f = ev.target;
+  DB.seq.tdr = (DB.seq.tdr || 100) + 1;
+  DB.tenders.push({ id: DB.seq.tdr, title: f.title.value.trim(), client: f.client.value.trim(), deadline: f.deadline.value,
+    cahier: null, criteres: "", moyens_h: "", moyens_m: "", ca: "", banque: "", caution: "",
+    docs: {}, analysis: "", score: null, created: today() });
+  saveDB(); render(); }
+function tenderFileUp(tid, input){ const file = input.files && input.files[0]; if(!file) return;
+  const t = byId(DB.tenders, tid); if(!t) return;
+  if(file.size < 900000){ const r = new FileReader(); r.onload = () => { t.cahier = { name: file.name, data: r.result }; saveDB(); render(); }; r.readAsDataURL(file); }
+  else { t.cahier = { name: file.name }; saveDB(); render(); } }
+function saveTender(tid){ const t = byId(DB.tenders, tid); if(!t) return;
+  t.criteres = document.getElementById("td_criteres").value; t.moyens_h = document.getElementById("td_moyens_h").value;
+  t.moyens_m = document.getElementById("td_moyens_m").value; t.ca = document.getElementById("td_ca").value;
+  t.banque = document.getElementById("td_banque").value; t.caution = document.getElementById("td_caution").value;
+  t.analysis = document.getElementById("td_analysis").value;
+  saveDB(); render(); alert("تسجّلت دراسة الصفقة."); }
+function toggleTenderDoc(tid, ix){ const t = byId(DB.tenders, tid); if(!t) return; t.docs = t.docs || {}; t.docs[ix] = !t.docs[ix]; saveDB(); render(); }
+function analyzeTender(tid){ const t = byId(DB.tenders, tid); if(!t) return;
+  const docsN = (DB.documents || []).length;
+  const empN = (DB.employees || []).length;
+  const teamN = DB.teams.length, teamMembers = DB.teams.reduce((s,x)=> s + (+x.members || 0), 0);
+  const stockN = (DB.stock || []).length;
+  const invTTC = DB.invoices.reduce((s,i)=> s + (+i.total_ttc || 0), 0);
+  const docsChecked = TENDER_DOCS.filter((_,ix)=> (t.docs || {})[ix]).length;
+  const sAdmin = Math.round(Math.min(100, docsChecked / TENDER_DOCS.length * 70 + (docsN >= 4? 30 : docsN * 7)));
+  const sTech = Math.round(Math.min(100, (teamN >= 1? 30 : 0) + Math.min(30, teamMembers * 3) + Math.min(20, empN * 4) + (stockN >= 3? 20 : stockN * 6)));
+  const sFin = Math.round(Math.min(100, (invTTC > 0? 40 : 0) + (t.ca? 30 : 0) + (t.banque? 15 : 0) + (t.caution? 15 : 0)));
+  const total = Math.round(sAdmin * 0.4 + sTech * 0.35 + sFin * 0.25);
+  t.score = { admin: sAdmin, tech: sTech, fin: sFin, total };
+  const missing = TENDER_DOCS.filter((_,ix)=> !(t.docs || {})[ix]);
+  t.analysis = "تحليل لجنة الصفقات — " + t.title + "\n"
+    + "الجهة: " + (t.client || "—") + " · آخر أجل: " + (t.deadline || "—") + "\n\n"
+    + "1) الملف الإداري: " + sAdmin + "/100 — الوثائق الجاهزة " + docsChecked + "/" + TENDER_DOCS.length + "، مكتبة المنصة فيها " + docsN + " وثيقة مسجلة."
+    + (missing.length? "\nالوثائق الناقصة: " + missing.join(" · ") : "\nكل الوثائق المطلوبة جاهزة.") + "\n\n"
+    + "2) الإمكانيات التقنية: " + sTech + "/100 — " + teamN + " فرقة (" + teamMembers + " عامل)، " + empN + " موظف مسجل في الموارد البشرية، " + stockN + " صنف في المخزون.\n\n"
+    + "3) الملف المالي: " + sFin + "/100 — فوترة مثبتة في المنصة: " + fmt(invTTC) + " دج TTC" + (t.ca? "، رقم الأعمال المصرح: " + t.ca : "، رقم الأعمال غير مُدخل بعد") + ".\n\n"
+    + "النتيجة التقديرية للجنة: " + total + "/100 — نسبة النجاح المتوقعة: " + total + "%."
+    + (total >= 75? "\nالتوصية: الملف قوي — قدّموا العرض." : total >= 50? "\nالتوصية: أكملوا الوثائق الناقصة قبل التقديم وترتفع النسبة." : "\nالتوصية: الملف ناقص — عالجوا النواقص أولًا قبل أي تقديم.");
+  saveDB(); render(); }
+function printTenderDoc(tid, kind){ const t = byId(DB.tenders, tid); if(!t) return;
+  const head = headBlock();
+  const titles = { admin: "الملف الإداري", tech: "الملف التقني", fin: "الملف المالي", form: "ملف الشكل — الوثائق المطلوبة" };
+  let body = "";
+  if(kind === "admin") body = `<table><tr><td><b>المؤسسة</b></td><td>SPA SU ZIAMA GROUP</td></tr><tr><td><b>الصفقة</b></td><td>${esc(t.title)}</td></tr><tr><td><b>الجهة</b></td><td>${esc(t.client || "—")}</td></tr><tr><td><b>آخر أجل</b></td><td>${esc(t.deadline || "—")}</td></tr></table><h3>محتوى الملف الإداري</h3><table>${TENDER_DOCS.map((d,ix)=> `<tr><td>${esc(d)}</td><td>${(t.docs || {})[ix]? "✅ مرفقة" : "—"}</td></tr>`).join("")}</table>`;
+  if(kind === "tech") body = `<h3>الوسائل البشرية</h3><p>${esc(t.moyens_h || "—")}</p><h3>الوسائل المادية والعتاد</h3><p>${esc(t.moyens_m || "—")}</p><p>الفرق المسجلة في المنصة: ${DB.teams.length} · الموظفون: ${(DB.employees || []).length}</p>`;
+  if(kind === "fin") body = `<table><tr><td><b>رقم الأعمال</b></td><td>${esc(t.ca || "—")}</td></tr><tr><td><b>البنك</b></td><td>${esc(t.banque || "—")}</td></tr><tr><td><b>الكفالة / الضمان</b></td><td>${esc(t.caution || "—")}</td></tr><tr><td><b>فوترة مثبتة (المنصة)</b></td><td>${fmt(DB.invoices.reduce((s,i)=> s + (+i.total_ttc || 0), 0))} دج TTC</td></tr></table>`;
+  if(kind === "form") body = `<table>${TENDER_DOCS.map((d,ix)=> `<tr><td>${esc(d)}</td><td>${(t.docs || {})[ix]? "✅ موجودة" : "⬜ مطلوبة"}</td></tr>`).join("")}</table><p>تُلصق هذه القائمة فوق ملف الترشح وتُختم كل وثيقة بختم المؤسسة.</p>`;
+  printDoc(`<div dir="rtl">${head}<h2 style="text-align:center">${titles[kind]} — ${esc(t.title)}</h2>${body}<p style="margin-top:24px">حرر ببراقي في ${today()} — SPA SU ZIAMA GROUP</p></div>`); }
+function vTenders(){
+  const cards = (DB.tenders || []).slice().reverse().map(t => {
+    const docsChecked = TENDER_DOCS.filter((_,ix)=> (t.docs || {})[ix]).length;
+    let detail = "";
+    if(OPEN_TENDER === t.id){
+      detail = `<div style="margin-top:10px">
+      <div class="row">
+        <div class="grow"><label>📥 دفتر الشروط (PDF / صورة)</label><br>
+        ${t.cahier? `<span class="pill ok">✅ ${esc(t.cahier.name)}</span> ${t.cahier.data? `<a class="btn sm alt" href="${t.cahier.data}" download="${esc(t.cahier.name)}">⬇ تنزيل</a>` : ""} <button class="btn sm ghost" onclick="document.getElementById('tdf_${t.id}').click()">↻ تبديل</button>` : `<button class="btn sm alt" onclick="document.getElementById('tdf_${t.id}').click()">📥 استيراد دفتر الشروط</button>`}
+        <input type="file" id="tdf_${t.id}" accept="image/*,.pdf" style="display:none" onchange="tenderFileUp(${t.id}, this)"></div>
+        <div><label>الكفالة / الضمان المطلوب</label><input id="td_caution" value="${esc(t.caution || "")}"></div>
+      </div>
+      <div class="row">
+        <div class="grow"><label>معايير التقييم في دفتر الشروط</label><textarea id="td_criteres" rows="2">${esc(t.criteres || "")}</textarea></div>
+      </div>
+      <div class="row">
+        <div class="grow"><label>الملف التقني — الوسائل البشرية</label><textarea id="td_moyens_h" rows="2">${esc(t.moyens_h || "")}</textarea></div>
+        <div class="grow"><label>الملف التقني — الوسائل المادية والعتاد</label><textarea id="td_moyens_m" rows="2">${esc(t.moyens_m || "")}</textarea></div>
+      </div>
+      <div class="row">
+        <div><label>الملف المالي — رقم الأعمال</label><input id="td_ca" value="${esc(t.ca || "")}"></div>
+        <div><label>البنك</label><input id="td_banque" value="${esc(t.banque || "")}"></div>
+      </div>
+      <h3>📋 ملف الشكل — الوثائق المطلوبة (${docsChecked}/${TENDER_DOCS.length})</h3>
+      <div class="row">${TENDER_DOCS.map((d,ix)=> `<button class="btn sm ${(t.docs || {})[ix]? "ok" : "ghost"}" onclick="toggleTenderDoc(${t.id},${ix})">${(t.docs || {})[ix]? "✅" : "⬜"} ${esc(d)}</button>`).join("")}</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn blue" onclick="saveTender(${t.id})">💾 حفظ الدراسة</button>
+        <button class="btn amber" onclick="saveTender(${t.id}); analyzeTender(${t.id})">🔍 بدء التحليل</button>
+        ${t.score? `<span class="pill ${t.score.total >= 75? "ok" : "warn"}" style="font-size:15px">🎯 نسبة النجاح المتوقعة: ${t.score.total}% — إداري ${t.score.admin} · تقني ${t.score.tech} · مالي ${t.score.fin}</span>` : ""}
+      </div>
+      <label style="margin-top:10px; display:block">📊 مساحة التحليل (تقييم اللجنة)</label>
+      <textarea id="td_analysis" rows="12" style="width:100%">${esc(t.analysis || "")}</textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" onclick="saveTender(${t.id}); printTenderDoc(${t.id},'admin')">🖨 الملف الإداري</button>
+        <button class="btn" onclick="saveTender(${t.id}); printTenderDoc(${t.id},'tech')">🖨 الملف التقني</button>
+        <button class="btn" onclick="saveTender(${t.id}); printTenderDoc(${t.id},'fin')">🖨 الملف المالي</button>
+        <button class="btn" onclick="saveTender(${t.id}); printTenderDoc(${t.id},'form')">🖨 ملف الشكل والوثائق</button>
+      </div></div>`;
+    }
+    return `<div class="card"><div class="row"><div class="grow"><b>📑 ${esc(t.title)}</b><br><span class="mut">${esc(t.client || "")} · آخر أجل: ${esc(t.deadline || "—")} · الوثائق: ${docsChecked}/${TENDER_DOCS.length}${t.score? ` · 🎯 النجاح: <b>${t.score.total}%</b>` : ""}</span></div>
+    <button class="btn sm" onclick="OPEN_TENDER = OPEN_TENDER === ${t.id}? null : ${t.id}; render()">${OPEN_TENDER === t.id? "📁 إغلاق الدراسة" : "📂 فتح الدراسة"}</button></div>${detail}</div>`;
+  }).join("");
+  return `<div class="card"><h2>📑 دراسة الصفقات العمومية</h2>
+  <p class="mut">افتحوا دراسة صفقة، استوردوا دفتر الشروط، عمّروا الملفات (إداري · تقني · مالي · الشكل)، واضغطوا «بدء التحليل»: المنصة تقيّم ملف المؤسسة وإمكانياتها كيما تقيّم لجنة الصفقات وتعطيكم نسبة النجاح مباشرة.</p>
+  <form onsubmit="addTender(event)"><div class="row">
+    <input name="title" placeholder="اسم الصفقة *" required>
+    <input name="client" placeholder="الجهة (مثال: سونلغاز)">
+    <input name="deadline" type="date">
+    <button class="btn ok">+ فتح دراسة صفقة</button></div></form></div>
+  ${cards}`;
+}
 
 /* ===== HR (الموارد البشرية) ===== */
 let OPEN_EMP = null;
