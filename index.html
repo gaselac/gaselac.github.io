@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مجموعة الشركات — اختر المؤسسة</title>
 <link rel="icon" href="logo.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a2540">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مجموعة الشركات">
+<link rel="apple-touch-icon" href="logo-192.png">
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(160deg,#0a2540 0%,#103a63 60%,#14508c 100%);color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:34px 16px 40px}
@@ -52,11 +58,25 @@
       <span class="go">دخول المنصة ←</span>
     </a>
   </div>
+  <button id="btnInstall" style="display:none;margin-top:26px;background:#f5a623;color:#0a2540;border:none;padding:13px 30px;border-radius:11px;font-size:16.5px;font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.3)">📲 تثبيت التطبيق على هذا الجهاز</button>
+  <p id="iosHint" style="display:none;margin-top:18px;opacity:.85;font-size:13.5px;max-width:420px;text-align:center;line-height:1.8">للتثبيت على الآيفون: اضغط زر المشاركة ⬆️ في المتصفح ثم «إضافة إلى الشاشة الرئيسية»</p>
   <div class="foot">منصة موحدة للمجموعة — البيانات محفوظة محليًا في كل جهاز</div>
 <script>
-  // Nettoyage de l'ancien service worker de l'application racine (déplacée vers /ziama-group/)
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { if (new URL(r.scope).pathname === "/") r.unregister(); })).catch(()=>{});
+    navigator.serviceWorker.register("gate-sw.js").catch(()=>{});
+  }
+  let deferredPrompt = null;
+  const btn = document.getElementById("btnInstall");
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; btn.style.display = "inline-block"; });
+  btn.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null; btn.style.display = "none";
+  });
+  window.addEventListener("appinstalled", () => { btn.style.display = "none"; });
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone) {
+    document.getElementById("iosHint").style.display = "block";
   }
 </script>
 </body>
