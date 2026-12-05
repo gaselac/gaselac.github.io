@@ -276,8 +276,10 @@ function deductStock(iv){
   (iv.lines||[]).filter(l => (l.section||"MEO") === "FOUR" && (+l.qty_done) > 0).forEach(l => {
     let item = stockItemByName(l.designation);
     if(!item){ item = { id: uid("stock"), name: l.designation, unit: l.unit || "UN", qty: 0, min: 0, price: +l.price || 0 }; DB.stock.push(item); }
-    item.qty = Math.round(((+item.qty||0) - (+l.qty_done)) * 1000) / 1000;
-    stockMove(item, "out", +l.qty_done, iv, "خصم تلقائي — إتمام الأتاشمو");
+    let covered = 0;
+    if(iv.team_id) covered = Math.min(+l.qty_done, Math.max(0, custodyRemaining(item.id, iv.team_id)));
+    item.qty = Math.round(((+item.qty||0) - ((+l.qty_done) - covered)) * 1000) / 1000;
+    stockMove(item, "out", +l.qty_done, iv, covered > 0 ? "خصم تلقائي — إتمام الأتاشمو (منها " + fmt(covered) + " من عهدة الفرقة)" : "خصم تلقائي — إتمام الأتاشمو");
   });
   iv.stock_done = true;
 }
@@ -725,18 +727,39 @@ function vInvoices(){
 }
 
 /* ============ Stock ============ */
+function custodyRows(){
+  const keys = [];
+  DB.stock_moves.filter(m => m.type === "transfer").forEach(m => {
+    const k = m.stock_id + "|" + m.team_id;
+    if(!keys.includes(k)) keys.push(k);
+  });
+  if(!keys.length) return "";
+  const rows = keys.map(k => {
+    const [sid, tid] = k.split("|"); const item = byId(DB.stock, sid); if(!item) return "";
+    let given = 0, used = 0, back = 0;
+    DB.stock_moves.filter(m => m.stock_id === sid && String(m.team_id) === tid).forEach(m => {
+      if(m.type === "transfer") given += +m.qty || 0;
+      else if(m.type === "out") used += +m.qty || 0;
+      else if(m.type === "return") back += +m.qty || 0;
+    });
+    const rem = Math.round((given - used - back) * 1000) / 1000;
+    return `<tr><td><b>${esc(teamName(tid))}</b></td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(given)}</td><td>${fmt(used)}</td><td>${fmt(back)}</td><td style="white-space:nowrap;font-weight:800;${rem < 0? "color:#c0392b" : ""}">${fmt(rem)} ${esc(item.unit || "")}</td><td>${rem > 0? `<button class="btn sm" onclick="stockReturn('${sid}','${tid}')">↩ استرجاع</button>` : "—"}</td></tr>`;
+  }).join("");
+  return `<table><tr><th>الفرقة</th><th>المادة</th><th>المحوّل لها</th><th>المستهلك في التدخلات</th><th>المسترجع</th><th>المتبقي عند الفرقة</th><th></th></tr>${rows}</table>`;
+}
 function vStock(){
   mergeStock();
   const rows = DB.stock.map(s => {
     const st = s.qty <= 0 ? '<span class="badge b-returned">نفد / ناقص</span>' : (s.min > 0 && s.qty <= s.min ? '<span class="badge b-controller">منخفض</span>' : '<span class="badge b-validated">متوفر</span>');
     const last = [...DB.stock_moves].reverse().find(m => m.stock_id === s.id);
-    return `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.unit||"")}</td><td style="white-space:nowrap;font-weight:800;${s.qty<0? "color:#c0392b" : ""}">${fmt(s.qty)}</td><td>${st}</td><td>${s.min? fmt(s.min) : "—"}</td><td class="mut">${last? esc(last.date) + " — " + (last.type==="in"? "دخول +" : last.type==="out"? "خروج −" : "تعديل ") + fmt(last.qty) : "—"}</td>
+    return `<tr><td><b>${esc(s.name)}</b>${s.brand? `<br><span class="mut">الماركة: ${esc(s.brand)}</span>` : ""}</td><td>${esc(s.unit||"")}</td><td style="white-space:nowrap;font-weight:800;${s.qty<0? "color:#c0392b" : ""}">${fmt(s.qty)}</td><td>${st}</td><td>${s.min? fmt(s.min) : "—"}</td><td class="mut">${last? esc(last.date) + " — " + (last.type==="in"? "دخول +" : last.type==="out"? "خروج −" : "تعديل ") + fmt(last.qty) : "—"}</td>
     <td style="white-space:nowrap"><button class="btn sm ok" onclick="stockIn(${s.id})">+ دخول</button> <button class="btn sm" onclick="stockAdjust(${s.id})">± تعديل</button> <button class="btn sm bad" onclick="stockDelete(${s.id})">حذف</button></td></tr>`; }).join("");
-  const moves = [...DB.stock_moves].slice(-30).reverse().map(m => `<tr><td style="white-space:nowrap">${esc(m.date)}</td><td><b>${esc(m.name)}</b></td><td>${m.type==="in"? "🟢 دخول" : m.type==="out"? "🔴 خروج" : "🟡 تعديل"}</td><td style="white-space:nowrap;font-weight:700">${m.type==="out"? "−" : "+"}${fmt(m.qty)}</td><td>${m.ref? esc(m.ref) + (m.team_id? " — " + esc(teamName(m.team_id)) : "") : "—"}</td><td class="mut">${esc(m.note||"")}</td></tr>`).join("");
+  const moves = [...DB.stock_moves].slice(-30).reverse().map(m => `<tr><td style="white-space:nowrap">${esc(m.date)}</td><td><b>${esc(m.name)}</b></td><td>${m.type==="in"? "🟢 دخول" : m.type==="out"? "🔴 خروج" : m.type==="transfer"? "🚚 تحويل لفرقة" : m.type==="return"? "↩ استرجاع" : "🟡 تعديل"}</td><td style="white-space:nowrap;font-weight:700">${(m.type==="out" || m.type==="transfer")? "−" : "+"}${fmt(m.qty)}</td><td>${m.ref? esc(m.ref) + (m.team_id? " — " + esc(teamName(m.team_id)) : "") : "—"}</td><td class="mut">${esc(m.note||"")}</td></tr>`).join("");
   return `<div class="card"><h2>📦 المخزون — المواد وقطع الغيار</h2>
   <p class="mut">الدخول يتسجل يدويًا (شراء/توريد)، والخروج يتنقص <b>أوتوماتيكيًا</b> من مواد «التوريدات FOUR» نهار يكمل الأتاشمو (تحقق المراقب أو إنشاء الفاتورة). المخزون مشترك بين كامل فرق التدخل.</p>
   <div class="flex">
     <input id="st_name" placeholder="مادة جديدة — مثال: Cable" style="flex:2">
+    <input id="st_brand" placeholder="الماركة" style="flex:1">
     <input id="st_unit" placeholder="الوحدة" style="flex:1">
     <input id="st_qty" type="number" step="any" placeholder="الكمية" style="flex:1">
     <input id="st_min" type="number" step="any" placeholder="حد التنبيه" style="flex:1">
@@ -747,14 +770,59 @@ function vStock(){
   </div></div>
   <div class="card"><h2>المواد (${DB.stock.length})</h2>
   ${DB.stock.length? `<table><tr><th>المادة</th><th>الوحدة</th><th>الكمية الحالية</th><th>الحالة</th><th>حد التنبيه</th><th>آخر حركة</th><th></th></tr>${rows}</table>` : `<div class="empty">المخزون فارغ — زيد أول مادة.</div>`}</div>
+  <div class="card"><h2>🚚 تحويل المخزون للفرق (العهدة)</h2>
+  <p class="mut">حوّل مواد من المخزن المركزي لفرقة: الكمية تنقص من المركزي وتولي في عهدة الفرقة. نهار الفرقة تركّب قطع في تدخل، الاستهلاك يتنقص من عهدتها هي قبل المخزن المركزي، والمتبقي يبقى باين هنا بالضبط وتقدر تسترجعو.</p>
+  <div class="flex">
+    <select id="tf_item" style="flex:2">${DB.stock.map(s => `<option value="${s.id}">${esc(s.name)}${s.brand? " — " + esc(s.brand) : ""} (متوفر: ${fmt(s.qty)})</option>`).join("")}</select>
+    <select id="tf_team" style="flex:2">${DB.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
+    <input id="tf_qty" type="number" step="any" placeholder="الكمية" style="flex:1">
+    <input id="tf_note" placeholder="ملاحظة" style="flex:2">
+    <button class="btn blue" onclick="stockTransfer()">🚚 تحويل للفرقة</button>
+  </div></div>
+  <div class="card"><h2>🧰 عهدة الفرق — المخزون المتبقي عند كل فرقة</h2>
+  ${custodyRows() || '<div class="empty">لا توجد تحويلات بعد — حوّل أول مادة لفرقة من النموذج اللي فوق.</div>'}</div>
   <div class="card"><h2>🧾 حركات المخزون (آخر 30)</h2>
   ${DB.stock_moves.length? `<table><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>الكمية</th><th>التدخل / الفرقة</th><th>ملاحظة</th></tr>${moves}</table>` : `<div class="empty">لا توجد حركات بعد.</div>`}</div>`;
 }
 function stockAdd(){
   const name = document.getElementById("st_name").value.trim(); if(!name) return;
-  const item = { id: uid("stock"), name, unit: document.getElementById("st_unit").value.trim() || "UN", qty: +document.getElementById("st_qty").value || 0, min: +document.getElementById("st_min").value || 0, price: 0 };
+  const item = { id: uid("stock"), name, brand: (document.getElementById("st_brand")||{}).value?.trim() || "", unit: document.getElementById("st_unit").value.trim() || "UN", qty: +document.getElementById("st_qty").value || 0, min: +document.getElementById("st_min").value || 0, price: 0 };
   DB.stock.push(item);
   if(item.qty) stockMove(item, "in", item.qty, null, "رصيد أولي");
+  saveDB(); render();
+}
+function stockMoveTeam(item, type, qty, team_id, note){
+  DB.stock_moves.push({ id: uid("move"), stock_id: item.id, name: item.name, type, qty, interv_id: null, ref: "", team_id: team_id || null, date: today(), note: note || "" });
+}
+function custodyRemaining(itemId, teamId){
+  let r = 0;
+  DB.stock_moves.filter(m => m.stock_id === itemId && String(m.team_id) === String(teamId)).forEach(m => {
+    if(m.type === "transfer") r += (+m.qty || 0);
+    else if(m.type === "out") r -= (+m.qty || 0);
+    else if(m.type === "return") r -= (+m.qty || 0);
+  });
+  return Math.round(r * 1000) / 1000;
+}
+function stockTransfer(){
+  const item = byId(DB.stock, document.getElementById("tf_item").value);
+  const teamId = document.getElementById("tf_team").value;
+  const q = +document.getElementById("tf_qty").value || 0;
+  const note = document.getElementById("tf_note").value.trim();
+  if(!item || !teamId || q <= 0){ alert("اختر المادة والفرقة وكمية صحيحة."); return; }
+  if(q > (+item.qty || 0)){ alert("الكمية المطلوبة أكبر من مخزون المخزن المركزي (" + fmt(item.qty) + ")."); return; }
+  item.qty = Math.round(((+item.qty || 0) - q) * 1000) / 1000;
+  stockMoveTeam(item, "transfer", q, teamId, note || "تحويل عهدة للفرقة");
+  saveDB(); render();
+}
+function stockReturn(itemId, teamId){
+  const item = byId(DB.stock, itemId); if(!item) return;
+  const rem = custodyRemaining(itemId, teamId);
+  if(rem <= 0){ alert("لا يوجد متبقي عند هذه الفرقة لهذه المادة."); return; }
+  const q = prompt("استرجاع من " + teamName(teamId) + " — المتبقي عندها: " + fmt(rem) + " " + (item.unit || "") + "\nكمية الاسترجاع:", rem);
+  if(q === null || isNaN(+q) || +q <= 0) return;
+  const qq = Math.min(+q, rem);
+  item.qty = Math.round(((+item.qty || 0) + qq) * 1000) / 1000;
+  stockMoveTeam(item, "return", qq, teamId, "استرجاع مخزون متبقي من الفرقة");
   saveDB(); render();
 }
 function stockIn(id){
