@@ -256,6 +256,17 @@ function mergeDirections(){
 mergeDirections();
 function mergeEmployees(){ if(!Array.isArray(DB.employees)) DB.employees = []; }
 mergeEmployees();
+function mergeEmployeeFile(){
+  if(!DB.employees) DB.employees = [];
+  if(DB.employees.some(e => e.nin === "209730917000380104")) return;
+  DB.seq.emp = (DB.seq.emp || 500) + 1;
+  DB.employees.push({ id: DB.seq.emp, name: "بوجعودي محمد", poste: "", team_id: "", phone: "", whatsapp: "", email: "",
+    nin: "209730917000380104", insurance_no: "", insurance_status: "active", hire_date: "", photo: "",
+    doc: { name: "ملف الموظف — بوجعودي محمد.pdf", data: "https://gaselac.github.io/docs/employee-boudjoudi-mohamed.pdf" },
+    notes: "الميلاد: 1972 (مفترض) — شلالة العذاورة، ولاية المدية · العنوان: حي الجيلالي رقم 91، بن طلحة، براقي · متزوج (2007/07/21 براقي) — 4 أبناء · الوثائق في الـ PDF: بطاقة إقامة + شهادة عائلية + البطاقة العائلية للحالة المدنية + شهادة ميلاد + بطاقة الهوية الوطنية" });
+  saveDB();
+}
+mergeEmployeeFile();
 function mergeInvoices(){ let ch = false; (DB.invoices||[]).forEach(f => { if(!f.pay_status){ f.pay_status = "pending"; ch = true; }
   if(f.paid_date === undefined){ f.paid_date = ""; ch = true; } if(f.returned_date === undefined){ f.returned_date = ""; ch = true; }
   if(f.resent_count === undefined){ f.resent_count = 0; ch = true; } if(f.last_sent_date === undefined){ f.last_sent_date = ""; ch = true; } });
