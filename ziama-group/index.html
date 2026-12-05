@@ -757,24 +757,13 @@ function vInvoices(){
 
 /* ============ Stock ============ */
 function custodyRows(){
-  const keys = [];
-  DB.stock_moves.filter(m => m.type === "transfer").forEach(m => {
-    const k = m.stock_id + "|" + m.team_id;
-    if(!keys.includes(k)) keys.push(k);
-  });
-  if(!keys.length) return "";
-  const rows = keys.map(k => {
-    const [sid, tid] = k.split("|"); const item = byId(DB.stock, sid); if(!item) return "";
-    let given = 0, used = 0, back = 0;
-    DB.stock_moves.filter(m => m.stock_id === sid && String(m.team_id) === tid).forEach(m => {
-      if(m.type === "transfer") given += +m.qty || 0;
-      else if(m.type === "out") used += +m.qty || 0;
-      else if(m.type === "return") back += +m.qty || 0;
-    });
-    const rem = Math.round((given - used - back) * 1000) / 1000;
-    return `<tr><td><b>${esc(teamName(tid))}</b></td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(given)}</td><td>${fmt(used)}</td><td>${fmt(back)}</td><td style="white-space:nowrap;font-weight:800;${rem < 0? "color:#c0392b" : ""}">${fmt(rem)} ${esc(item.unit || "")}</td><td>${rem > 0? `<button class="btn sm" onclick="stockReturn('${sid}','${tid}')">↩ استرجاع</button>` : "—"}</td></tr>`;
+  const gs = custodyGroups();
+  if(!gs.length) return "";
+  const rows = gs.map(g => {
+    const item = byId(DB.stock, g.sid); if(!item) return "";
+    return `<tr><td><b>${esc(teamName(g.tid))}</b>${g.holder? `<br><span class="mut">👤 عند: ${esc(g.holder)}</span>` : ""}</td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(g.given)}</td><td>${fmt(g.used)}</td><td>${fmt(g.back)}</td><td style="white-space:nowrap;font-weight:800;${g.rem < 0? "color:#c0392b" : ""}">${fmt(g.rem)} ${esc(item.unit || "")}</td><td style="white-space:nowrap">${g.rem > 0? `<button class="btn sm" onclick="stockReturn('${g.sid}','${g.tid}','${(g.holder || "").replace(/'/g, "")}')">↩ استرجاع</button> <button class="btn sm blue" onclick="printHandover('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة التسليم</button>` : "—"}</td></tr>`;
   }).join("");
-  return `<table><tr><th>الفرقة</th><th>المادة</th><th>المحوّل لها</th><th>المستهلك في التدخلات</th><th>المسترجع</th><th>المتبقي عند الفرقة</th><th></th></tr>${rows}</table>`;
+  return `<table><tr><th>الفرقة / المستلم</th><th>المادة</th><th>المحوّل لها</th><th>المستهلك في التدخلات</th><th>المسترجع</th><th>المتبقي في العهدة</th><th></th></tr>${rows}</table>`;
 }
 function vStock(){
   mergeStock();
@@ -804,6 +793,7 @@ function vStock(){
   <div class="flex">
     <select id="tf_item" style="flex:2">${DB.stock.map(s => `<option value="${s.id}">${esc(s.name)}${s.brand? " — " + esc(s.brand) : ""} (متوفر: ${fmt(s.qty)})</option>`).join("")}</select>
     <select id="tf_team" style="flex:2">${DB.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
+    <input id="tf_holder" placeholder="اسم المستلم (الموظف اللي يستلم العتاد)" style="flex:2">
     <input id="tf_qty" type="number" step="any" placeholder="الكمية" style="flex:1">
     <input id="tf_note" placeholder="ملاحظة" style="flex:2">
     <button class="btn blue" onclick="stockTransfer()">🚚 تحويل للفرقة</button>
@@ -820,10 +810,14 @@ function stockAdd(){
   if(item.qty) stockMove(item, "in", item.qty, null, "رصيد أولي");
   saveDB(); render();
 }
-function stockMoveTeam(item, type, qty, team_id, note){
-  DB.stock_moves.push({ id: uid("move"), stock_id: item.id, name: item.name, type, qty, interv_id: null, ref: "", team_id: team_id || null, date: today(), note: note || "" });
+function stockMoveTeam(item, type, qty, team_id, note, holder){
+  DB.stock_moves.push({ id: uid("move"), stock_id: item.id, name: item.name, type, qty, interv_id: null, ref: "", team_id: team_id || null, holder: holder || "", date: today(), note: note || "" });
 }
-function custodyRemaining(itemId, teamId){
+function custodyRemaining(itemId, teamId, holder){
+  if(holder !== undefined){
+    const g = custodyGroups().find(x => String(x.sid) === String(itemId) && String(x.tid) === String(teamId) && x.holder === holder);
+    return g? g.rem : 0;
+  }
   let r = 0;
   DB.stock_moves.filter(m => m.stock_id === itemId && String(m.team_id) === String(teamId)).forEach(m => {
     if(m.type === "transfer") r += (+m.qty || 0);
@@ -832,26 +826,63 @@ function custodyRemaining(itemId, teamId){
   });
   return Math.round(r * 1000) / 1000;
 }
+function custodyGroups(){
+  const map = new Map();
+  DB.stock_moves.filter(m => m.type === "transfer").forEach(m => {
+    const k = m.stock_id + "|" + m.team_id + "|" + (m.holder || "");
+    if(!map.has(k)) map.set(k, { sid: m.stock_id, tid: m.team_id, holder: m.holder || "", given: 0, back: 0, used: 0, rem: 0, firstDate: m.date || "" });
+    const g = map.get(k); g.given += (+m.qty || 0);
+    if((m.date || "") && (!g.firstDate || m.date < g.firstDate)) g.firstDate = m.date;
+  });
+  DB.stock_moves.filter(m => m.type === "return").forEach(m => {
+    const k = m.stock_id + "|" + m.team_id + "|" + (m.holder || "");
+    const g = map.get(k); if(g) g.back += (+m.qty || 0);
+  });
+  // consumption (out) is team-level: allocate FIFO across the (item, team) holder groups
+  const byPair = new Map();
+  map.forEach(g => { const pk = g.sid + "|" + g.tid; if(!byPair.has(pk)) byPair.set(pk, []); byPair.get(pk).push(g); });
+  DB.stock_moves.filter(m => m.type === "out").forEach(m => {
+    let left = +m.qty || 0; const gs = byPair.get(m.stock_id + "|" + m.team_id) || [];
+    for(const g of gs){ if(left <= 0) break; const avail = g.given - g.back - g.used; const take = Math.min(avail, left); if(take > 0){ g.used += take; left -= take; } }
+  });
+  const out = [...map.values()];
+  out.forEach(g => { g.rem = Math.round((g.given - g.back - g.used) * 1000) / 1000; });
+  return out;
+}
+function printHandover(tid, holder){
+  const co = DB.company || {};
+  const gs = custodyGroups().filter(g => String(g.tid) === String(tid) && g.holder === (holder || "") && g.rem > 0);
+  if(!gs.length){ alert("لا يوجد عتاد متبقي عند هذا المستلم حاليًا."); return; }
+  const rows = gs.map((g, i) => { const it = byId(DB.stock, g.sid) || {}; return `<tr><td>${i + 1}</td><td><b>${esc(it.name || g.sid)}</b>${it.brand? " — " + esc(it.brand) : ""}</td><td>${esc(it.unit || "")}</td><td><b>${fmt(g.rem)}</b></td><td>${esc(g.firstDate || "")}</td></tr>`; }).join("");
+  printDoc(`${docHead("وثيقة تسليم عتاد")}
+  <div class="kv"><div>المؤسسة: <b>${esc(co.nom || "SPA SU ZIAMA GROUP")}</b></div><div>التاريخ: <b>${today()}</b></div>
+  <div>الفرقة: <b>${esc(teamName(tid))}</b></div><div>المستلم (الموظف): <b>${esc(holder || "—")}</b></div></div>
+  <p style="font-size:14px">سُلّم العتاد والمواد التالية للموظف المذكور أعلاه، وتبقى في <b>عهدته الشخصية</b> حتى إرجاعها كاملة للمخزن، ويتحمّل مسؤولية الحفاظ عليها:</p>
+  <table><tr><th>#</th><th>المادة / العتاد</th><th>الوحدة</th><th>الكمية في العهدة</th><th>تاريخ التسليم</th></tr>${rows}</table>
+  <div style="display:flex; gap:40px; margin-top:36px; font-size:14px"><div style="flex:1">المسلِّم (مسؤول المخزون):<br><br>الاسم والإمضاء:</div><div style="flex:1">المستلم:<br><br>الاسم والإمضاء:</div></div>
+  </div>`);
+}
 function stockTransfer(){
   const item = byId(DB.stock, document.getElementById("tf_item").value);
   const teamId = document.getElementById("tf_team").value;
   const q = +document.getElementById("tf_qty").value || 0;
   const note = document.getElementById("tf_note").value.trim();
+  const holder = (document.getElementById("tf_holder").value || "").trim();
   if(!item || !teamId || q <= 0){ alert("اختر المادة والفرقة وكمية صحيحة."); return; }
   if(q > (+item.qty || 0)){ alert("الكمية المطلوبة أكبر من مخزون المخزن المركزي (" + fmt(item.qty) + ")."); return; }
   item.qty = Math.round(((+item.qty || 0) - q) * 1000) / 1000;
-  stockMoveTeam(item, "transfer", q, teamId, note || "تحويل عهدة للفرقة");
+  stockMoveTeam(item, "transfer", q, teamId, note || "تحويل عهدة للفرقة", holder);
   saveDB(); render();
 }
-function stockReturn(itemId, teamId){
+function stockReturn(itemId, teamId, holder){
   const item = byId(DB.stock, itemId); if(!item) return;
-  const rem = custodyRemaining(itemId, teamId);
+  const rem = custodyRemaining(itemId, teamId, holder);
   if(rem <= 0){ alert("لا يوجد متبقي عند هذه الفرقة لهذه المادة."); return; }
   const q = prompt("استرجاع من " + teamName(teamId) + " — المتبقي عندها: " + fmt(rem) + " " + (item.unit || "") + "\nكمية الاسترجاع:", rem);
   if(q === null || isNaN(+q) || +q <= 0) return;
   const qq = Math.min(+q, rem);
   item.qty = Math.round(((+item.qty || 0) + qq) * 1000) / 1000;
-  stockMoveTeam(item, "return", qq, teamId, "استرجاع مخزون متبقي من الفرقة");
+  stockMoveTeam(item, "return", qq, teamId, "استرجاع مخزون متبقي من الفرقة", holder || "");
   saveDB(); render();
 }
 function stockIn(id){
