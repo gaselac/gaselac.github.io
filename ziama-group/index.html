@@ -291,9 +291,9 @@ function vDashboard(){
     return STAGE_ICONS.map(([k,ic],ix)=>`<span title="${STATUS[k].ar}" style="opacity:${ix<=cur? 1 : .25}; ${ix===cur? "font-size:17px; text-decoration:underline" : ""}">${st==="returned" && ix===4? "↩️" : ic}</span>`).join(" › "); };
   const recent = [...iv].slice(-8).reverse().map(i=>`
     <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td>
-    <td>${badge(i.status)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span></td>
-    <td>${esc(i.sent_controller_at || (i.workcard? (i.workcard.date_end||"—") : "—"))}</td>
-    <td>${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
+    <td>${badge(i.status)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span><br><span style="white-space:nowrap"><button class="btn sm ghost" title="بطاقة التدخل" onclick="printFiche(${i.id})">🗂 البطاقة</button> <button class="btn sm ghost" title="الأتاشمو" onclick="printAttachement(${i.id})">📋 الأتاشمو</button> <button class="btn sm ghost" title="الفاتورة" onclick="printInvoiceOfInterv(${i.id})">🧾 الفاتورة</button></span></td>
+    <td style="white-space:nowrap">${esc(i.sent_controller_at || (i.workcard? (i.workcard.date_end||"—") : "—"))}</td>
+    <td style="white-space:nowrap;font-weight:700">${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
   return `
   <div class="grid">
     <div class="stat"><div class="n">${iv.length}</div><div class="l">مجموع التدخلات</div></div>
@@ -306,7 +306,7 @@ function vDashboard(){
     <div class="stat"><div class="n">${DB.contracts.length}</div><div class="l">عقود نشطة</div></div>
   </div>
   <div class="card"><h2>📋 جدول متابعة الأشغال — الحالة والمرحلة</h2>
-    <p class="mut">كل شغل يبان بمرحلته بالأيقونات: 🆕 جديدة › 📤 للفرقة › 🛠 قيد الإنجاز › 📋 بطاقة عملية › ✍️ عند المراقب للإمضاء › ✅ متحقق منها (تستنى الفوترة) › 🧾 مفوترة. الأيقونة المُسطّرة هي المرحلة الحالية، وتاريخ الإرسال للمراقب يتسجل وحده نهار تتبعث الأتاشمو.</p>
+    <p class="mut">كل شغل يبان بمرحلته بالأيقونات: 🆕 جديدة › 📤 للفرقة › 🛠 قيد الإنجاز › 📋 بطاقة عملية › ✍️ عند المراقب للإمضاء › ✅ متحقق منها (تستنى الفوترة) › 🧾 مفوترة. الأيقونة المُسطّرة هي المرحلة الحالية، وتاريخ الإرسال للمراقب يتسجل وحده نهار تتبعث الأتاشمو. تحت كل مرحلة تلقى أزرار الوثائق: 🗂 البطاقة · 📋 الأتاشمو · 🧾 الفاتورة — اضغط على أي وحدة تفتح وثيقتها للطباعة.</p>
     ${iv.length? `<table><tr><th>المرجع</th><th>الشغل</th><th>المؤسسة</th><th>الحالة والمرحلة</th><th>تاريخ الإرسال للمراقب</th><th>قيمة الأتاشمو</th></tr>${recent}</table>` : `<div class="empty">لا توجد تدخلات بعد — ابدأ من تبويب «التدخلات».</div>`}
   </div>
   <div class="card"><h2>سير العمل</h2>
@@ -694,6 +694,7 @@ function printInvoice(fid){
   <p>Facture conforme à l'attachement vérifié par le contrôleur le ${esc(iv && iv.controller? iv.controller.date : "")}.</p></div>`);
 }
 
+function printInvoiceOfInterv(ivid){ const f = DB.invoices.find(x => x.interv_id === ivid); if(f) printInvoice(f.id); else openInterv(ivid); }
 function openInterv(id){ if(OPEN_IV === id){ OPEN_IV = null; render(); setTimeout(()=>{ const el = document.getElementById("ivRow" + id); if(el) el.scrollIntoView({behavior:"smooth", block:"center"}); }, 60); return; } OPEN_IV = id; render(); setTimeout(()=>{ const el = document.getElementById("ivDetail"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); }, 60); }
 /* ============ Cartes d'intervention (بطاقات التدخل) ============ */
 function vCards(){
