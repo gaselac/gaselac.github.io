@@ -424,7 +424,7 @@ function vHome(){
   </div>
   <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:12px">
   ${card("🔍","المراقب","طابور التحقق من البطاقات","controller")}
-  ${card("🏢","المؤسسات","الزبائن والمديريات والوكالات","clients")}
+
   </div>`;
 }
 
@@ -494,7 +494,7 @@ function vDashboard(){
 
 /* ============ Clients / Teams / Contracts ============ */
 function vClients(){
-  const rows = DB.clients.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.contact||"")}</td><td>${esc(c.phone||"")}</td><td>${esc(c.address||"")}</td>
+  const rows = DB.clients.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.contact||"")}</td><td>${esc(c.phone||"")}</td><td>${esc(c.address||"")}</td><td>${esc(c.nif||"—")}</td><td>${esc(c.rc||"—")}</td>
     <td><button class="btn sm bad" onclick="delRow('clients',${c.id})">حذف</button></td></tr>`).join("");
   return `<div class="card"><h2>إضافة مؤسسة زبونة</h2>
   <form onsubmit="addClient(event)"><div class="row">
@@ -503,10 +503,14 @@ function vClients(){
     <div><label>الهاتف / واتساب</label><input name="phone"></div>
     <div><label>العنوان</label><input name="address"></div>
     <div><label>الجهة (Région) — تخرج في الأتاشمو</label><input name="region" placeholder="Région d'Alger"></div>
+    <div><label>NIF — رقم التعريف الجبائي</label><input name="nif"></div>
+    <div><label>NIS — رقم التعريف الإحصائي</label><input name="nis"></div>
+    <div><label>AI — Article d'imposition</label><input name="ai"></div>
+    <div><label>RC — السجل التجاري</label><input name="rc"></div>
     <div><label>الوكالة (Agence) — تخرج في الأتاشمو</label><input name="agency" placeholder="Agence commerciale Baraki"></div>
   </div><button class="btn">+ إضافة</button></form></div>
   <div class="card"><h2>المؤسسات (${DB.clients.length})</h2>
-  ${DB.clients.length? `<table><tr><th>المؤسسة</th><th>المتصل</th><th>الهاتف</th><th>العنوان</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد مؤسسات بعد.</div>`}</div>
+  ${DB.clients.length? `<table><tr><th>المؤسسة</th><th>المتصل</th><th>الهاتف</th><th>العنوان</th><th>NIF</th><th>RC</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد مؤسسات بعد.</div>`}</div>
   <div class="card"><h2>🏢 مديريات التوزيع والوكالات التجارية — سونلغاز</h2>
   <p class="mut">سجل المديريات ووكالاتها هنا — في بطاقة الاستقبال، الموظف يختار المديرية أولًا ثم تظهر له غير وكالاتها هي، باش ما يغلطش. الأسماء بالعربية والفرنسية.</p>
   <form onsubmit="addDirection(event)"><div class="row">
@@ -528,8 +532,11 @@ function vClients(){
   </div>`).join("")}
   </div>`;
 }
+function addClientQuick(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.clients.push({id:uid("client"), name:f.get("name"), contact:"", phone:f.get("phone"), address:f.get("address"), region:"", agency:"", nif:f.get("nif"), nis:f.get("nis"), ai:f.get("ai"), rc:f.get("rc")});
+  saveDB(); render(); alert("تسجلت المؤسسة — اخترها دابا في قائمة مؤسسات التدخل."); }
 function addClient(e){ e.preventDefault(); const f=new FormData(e.target);
-  DB.clients.push({id:uid("client"), name:f.get("name"), contact:f.get("contact"), phone:f.get("phone"), address:f.get("address"), region:f.get("region"), agency:f.get("agency")});
+  DB.clients.push({id:uid("client"), name:f.get("name"), contact:f.get("contact"), phone:f.get("phone"), address:f.get("address"), region:f.get("region"), agency:f.get("agency"), nif:f.get("nif"), nis:f.get("nis"), ai:f.get("ai"), rc:f.get("rc")});
   saveDB(); render(); }
 
 function vTeams(){
@@ -627,6 +634,17 @@ function vInterventions(){
   <div class="row"><button class="btn blue" onclick="goView('field')">🧑‍🔧 مساحة الفرق الميدانية — تسجيل الأشغال والملاحظات والصور</button>
   <button class="btn" onclick="goView('teams')">👷 الفرق والأعضاء والعهدة</button>
   <button class="btn" onclick="goView('documents')">📁 مكتبة الوثائق</button></div></div>
+  <div class="card"><h2>➕ إضافة مؤسسة / زبون جديد</h2>
+  <p class="mut">المؤسسة الجديدة تتسجل هنا مباشرة بمعلوماتها الجبائية (NIF · NIS · AI · RC) وتولي تظهر في قائمة المؤسسات وتخرج في الفاتورة.</p>
+  <form onsubmit="addClientQuick(event)"><div class="row">
+    <div><label>اسم المؤسسة *</label><input name="name" required></div>
+    <div><label>الهاتف</label><input name="phone"></div>
+    <div><label>العنوان</label><input name="address"></div>
+    <div><label>NIF</label><input name="nif"></div>
+    <div><label>NIS</label><input name="nis"></div>
+    <div><label>AI</label><input name="ai"></div>
+    <div><label>RC</label><input name="rc"></div>
+  </div><button class="btn">+ إضافة المؤسسة</button></form></div>
   <div class="card"><h2>فتح تدخل جديد</h2>
   <form onsubmit="addInterv(event)">
   <div style="background:#eef4fb;border:1px solid #c9dcf2;border-radius:10px;padding:10px 12px;margin-bottom:12px">
@@ -947,7 +965,8 @@ function vAdmin(){
   <button class="btn blue" onclick="document.getElementById('adm-forms').scrollIntoView({behavior:'smooth'})">🗂 استمارات التدخل</button>
   <button class="btn blue" onclick="document.getElementById('adm-att').scrollIntoView({behavior:'smooth'})">📋 الأتاشمو</button>
   <button class="btn blue" onclick="document.getElementById('adm-inv').scrollIntoView({behavior:'smooth'})">🧾 الفواتير</button>
-  <button class="btn blue" onclick="document.getElementById('adm-sup').scrollIntoView({behavior:'smooth'})">🚚 الموردون</button></div></div>
+  <button class="btn blue" onclick="document.getElementById('adm-sup').scrollIntoView({behavior:'smooth'})">🚚 الموردون</button>
+  <button class="btn" onclick="goView('clients')">🏢 المؤسسات والمديريات</button></div></div>
   <div class="card" id="adm-info"><h2>ℹ️ المعلومات العامة</h2><div class="grid">
     <div class="stat"><div class="n">${DB.interventions.length}</div><div class="l">تدخل</div></div>
     <div class="stat"><div class="n">${DB.contracts.length}</div><div class="l">عقد</div></div>
@@ -1599,7 +1618,8 @@ function printInvoice(fid){
   <div class="kv" style="direction:ltr; text-align:left">
     <div>Client: <b>${esc(cl? cl.name:"")}</b></div>
     <div>Adresse: <b>${esc(cl? (cl.address||""):"")}</b></div>
-    <div>${esc(cl? (cl.ids||""):"")}</div>
+    <div>${cl && (cl.nif || cl.nis || cl.ai || cl.rc)? `NIF: <b>${esc(cl.nif||"")}</b> · NIS: <b>${esc(cl.nis||"")}</b> · AI: <b>${esc(cl.ai||"")}</b> · RC: <b>${esc(cl.rc||"")}</b>` : esc(cl? (cl.ids||""):"")}</div>
+    ${cl && cl.phone? `<div>Tél: <b>${esc(cl.phone)}</b></div>` : ""}
     <div>Objet: <b>${esc(iv? iv.title:"")}</b></div>
   </div>
   <h2 style="text-align:center; color:#0a2540">FACTURE ${esc(f.number)} — ${esc(f.date)}</h2>
