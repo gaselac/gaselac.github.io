@@ -33,6 +33,7 @@ label{font-size:12.5px;color:var(--mut);display:block;margin:7px 0 3px}
 </head>
 <body>
 <header>
+  <img src="logo.png" alt="" style="height:42px;max-width:170px;object-fit:contain;background:#fff;border-radius:8px;padding:3px 6px">
   <div><h1>G.S.K — Guendouzi Karim General Service</h1><p>منصة بطاقات إصلاح وصيانة السيارات — ALO MECA</p></div>
   <div class="spacer"></div>
   <a class="hdr-btn" href="https://gaselac.github.io/" style="text-decoration:none;display:inline-block">🏢 الشركات</a>
@@ -49,6 +50,7 @@ label{font-size:12.5px;color:var(--mut);display:block;margin:7px 0 3px}
 <main id="app"></main>
 <div id="lockScreen" style="display:none;position:fixed;inset:0;background:#20303f;z-index:999;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:16px;padding:28px;width:min(92vw,360px);text-align:center">
+    <img src="logo.png" alt="" style="max-height:64px;max-width:230px;object-fit:contain">
     <h2 style="margin:4px 0">G.S.K — Guendouzi Karim General Service</h2>
     <p class="mut" id="lockMsg">أدخل رمز الدخول باش تفتح المنصة</p>
     <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" style="text-align:center;font-size:17px;padding:12px" onkeydown="if(event.key==='Enter')unlockTry()">
@@ -202,7 +204,7 @@ function printDoc(html){
 }
 function headBlock(){
   const co = DB.company;
-  return `<div class="head"><h1>${esc(co.name)}</h1><div>${esc(co.address)}</div>
+  return `<div class="head"><img src="logo.png" alt="" style="max-height:58px;max-width:230px;object-fit:contain"><h1>${esc(co.name)}</h1><div>${esc(co.address)}</div>
   <div>RC: ${esc(co.rc)} · NIF: ${esc(co.nif)} · NIS: ${esc(co.nis)} · AI: ${esc(co.ai)}</div>
   <div>RIB: ${esc(co.rib)} · Tél: ${esc(co.tel || "")} · ${esc(co.email || "")}</div></div>`;
 }
