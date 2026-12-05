@@ -321,6 +321,14 @@ const STATUS = {
   invoiced:   {ar:"تمت الفوترة",           icon:"🧾", cls:"b-invoiced"},
 };
 function badge(st){ const s=STATUS[st]||STATUS.new; return `<span class="badge ${s.cls}">${s.icon||""} ${s.ar}</span>`; }
+const WORK_CATS = { hfr:"أشغال الحفر والتربة", aer:"كهرباء — شبكات هوائية", sout:"كهرباء — شبكات تحتية وكابلات", brt:"برانشمون (ربط الزبائن)", gaz:"أشغال الغاز", autre:"أشغال أخرى" };
+function lineCat(l){ const s = ((l.designation||"") + " " + (l.code||"")).toLowerCase();
+  if(/gaz|vanne|polyéthylène|tube pe|soudure pe|détente|coffret/.test(s)) return "gaz";
+  if(/terrass|déblai|remblai|excav|fouille|démolition|démolir|maçonnerie|béton|regard|enlèvement des terres|transport des terres|remise en état|enrobé|trottoir/.test(s)) return "hfr";
+  if(/branchement|brt|raccordement/.test(s)) return "brt";
+  if(/souterrain|câble|cabla|fourreau|chambre de tirage|caniveau/.test(s)) return "sout";
+  if(/chaîne|isolateur|conducteur|poteau|aérien|déroulage|armement|console|ancrage/.test(s)) return "aer";
+  return "autre"; }
 function sectionSum(lines, section, field){ return lines.filter(l=>(l.section||"MEO")===section).reduce((a,l)=> a + (+l.price||0) * (+l[field]||0), 0); }
 function intervTotal(iv, field){ return sectionSum(iv.lines,"MEO",field) + sectionSum(iv.lines,"FOUR",field)*1.15; }
 function moneyWords(n){
@@ -536,7 +544,7 @@ function vInterventions(){
     <div class="row" style="margin-top:8px">
       <div><label>اسم المتصل *</label><input name="caller_name" required placeholder="اسم الشخص أو المسؤول اللي اتصل"></div>
       <div><label>رقم الهاتف *</label><input name="caller_phone" required placeholder="06 XX XX XX XX"></div>
-      <div><label>جهة الطلب — المديرية</label><select name="caller_dir" id="callerDir" onchange="onDirChange()">
+      <div><label>جهة الطلب — المديرية</label><select name="caller_dir" id="callerDir" onchange="onDirChange()" oninput="onDirChange()">
         <option value="">— اختر المديرية / الجهة —</option>
         ${DB.directions.map(d=>`<option value="${d.id}">سونلغاز التوزيع — مديرية ${esc(d.name_ar)} · ${esc(d.name_fr.replace("Direction de Distribution ","DD "))}</option>`).join("")}
         <option value="__pub">مؤسسة عمومية</option><option value="__priv">مؤسسة خاصة</option><option value="__ind">زبون خاص / فرد</option><option value="__other">أخرى</option>
@@ -553,6 +561,7 @@ function vInterventions(){
     <div><label>نوع الخدمة</label><select name="service_type">
       <option>ديباناج كهرباء (تصليح)</option><option>ديباناج غاز (تصليح)</option><option>تركيب جديد</option>
       <option>صيانة دورية</option><option>ربط جديد</option><option>أخرى</option></select></div>
+    <div><label>🏗 صنف الأشغال</label><select name="work_cat"><option value="">— تلقائي —</option>${Object.entries(WORK_CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></div>
     <div><label>تاريخ الطلب</label><input name="date_asked" type="date" value="${today()}"></div>
     <div><label>رقم التذكرة (Ticket)</label><input name="ticket" placeholder="2864842"></div>
     <div><label>📞 رقم هاتف الزبون</label><input name="client_phone" placeholder="06 XX XX XX XX"></div>
@@ -611,7 +620,7 @@ function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const
   DB.interventions.push({ id, ref:"INT-"+String(id).padStart(4,"0"), contract_id:c.id, client_id:c.client_id,
     team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("title"), date_asked:f.get("date_asked"),
     caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:callerTypeOf(f), direction_id:f.get("caller_dir")||"", agency_name:f.get("caller_agency")||"",
-    service_type:f.get("service_type")||"",
+    service_type:f.get("service_type")||"", work_cat:f.get("work_cat")||"",
     ticket:f.get("ticket")||"", client_phone:f.get("client_phone")||"", meter_no:f.get("meter_no")||"", client_ref:f.get("client_ref")||"", os_no:f.get("os_no")||"", os_date:f.get("os_date")||"", district:(f.get("district_manual")||"").trim() || f.get("district_sel")||"", att_no:f.get("att_no")||"",
     status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
     workcard:null, controller:null, invoice_id:null });
@@ -686,6 +695,7 @@ function vIntervDetail(iv){
       <div><label>📞 هاتف الزبون (من البطاقة الورقية)</label><input id="wc_client_phone" value="${esc(iv.client_phone||"")}"></div>
       <div><label>🔢 رقم العداد (كهرباء / غاز)</label><input id="wc_meter_no" value="${esc(iv.meter_no||"")}"></div>
       <div><label>🏷 Référence Client</label><input id="wc_client_ref" value="${esc(iv.client_ref||"")}"></div>
+      <div><label>🏗 صنف الأشغال (يحدّد آرتيكل بطاقة التدخل المطبوعة)</label><select id="wc_work_cat"><option value="">— تلقائي: البنود ذات الكمية فقط —</option>${Object.entries(WORK_CATS).map(([k,v])=>`<option value="${k}" ${iv.work_cat===k? "selected" : ""}>${v}</option>`).join("")}</select></div>
         <div><label>رقم المتدخل (هاتف)</label><input id="wc_interv_phone" value="${esc(wc.intervenant_phone||"")}" placeholder="06 XX XX XX XX"></div>
         <div><label>العمال المشاركون</label><input id="wc_workers" value="${esc(wc.workers||"")}" placeholder="الأسماء"></div>
       </div>
@@ -708,6 +718,7 @@ function saveWorkcard(ivid){
   iv.client_phone = (document.getElementById("wc_client_phone")||{}).value||"";
   iv.meter_no = (document.getElementById("wc_meter_no")||{}).value||"";
   iv.client_ref = (document.getElementById("wc_client_ref")||{}).value||"";
+  iv.work_cat = (document.getElementById("wc_work_cat")||{}).value||"";
   iv.status = "at_controller"; iv.sent_controller_at = today(); saveDB(); render();
   alert("تم حفظ بطاقة العملية — التدخل الآن عند المراقب للتحقق.");
 }
@@ -931,8 +942,11 @@ function printDoc(html){
   th,td{border:1px solid #b9c6d4; padding:8px; text-align:right} th{background:#eef2f7}
   .doc-head{display:flex; align-items:center; gap:14px; border-bottom:3px solid #f5a623; padding-bottom:10px; margin-bottom:14px}
   .doc-head img{width:64px; height:64px} h1{font-size:21px; color:#0a2540; margin:0} .tot{font-size:16px; font-weight:800; color:#0a2540}
-  .kv{display:grid; grid-template-columns:1fr 1fr; gap:6px 22px; font-size:14px; margin-bottom:12px}</style></head>
-  <body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
+  .kv{display:grid; grid-template-columns:1fr 1fr; gap:6px 22px; font-size:14px; margin-bottom:12px}
+  .ptool{display:flex; align-items:center; gap:14px; background:#0a2540; color:#fff; padding:10px 14px; border-radius:10px; margin-bottom:16px; font-family:'Segoe UI',Tahoma,Arial}
+  .ptool button{background:#f5a623; color:#16283c; border:none; font-weight:800; font-size:15px; padding:9px 18px; border-radius:8px; cursor:pointer}
+  @media print{ .ptool{display:none!important} body{padding:0} }</style></head>
+  <body><div class="ptool"><button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>معاينة الوثيقة — راجعها أولًا، ثم اطبعها أو احفظها PDF من الزر</span></div>${html}</body></html>`);
   w.document.close();
 }
 function attachementRows(iv){
@@ -949,6 +963,7 @@ function printAttachementGaz(iv, c, cl, co){
   const meoRows = iv.lines.filter(l=>(l.section||"MEO")==="MEO").map(rowOf).join("");
   const fourRows = iv.lines.filter(l=>(l.section||"MEO")==="FOUR").map(rowOf).join("");
   printDoc(`<div dir="ltr">
+  <style>th,td{padding:5px 7px !important; font-size:13px !important}</style>
   <div style="text-align:center; border-bottom:3px solid #00539B; padding-bottom:8px; margin-bottom:10px; color:#00539B">
     <div style="font-size:17px"><b>الشركة الجزائرية للكهرباء والغاز – التوزيع</b></div>
     <div style="font-size:14px"><b>Société Algérienne de l'Électricité et du Gaz - Distribution</b></div>
@@ -972,7 +987,7 @@ function printAttachementGaz(iv, c, cl, co){
   <tr><td colspan="5"><b>Total HT</b></td><td><b>${fmt(ht)}</b></td></tr>
   <tr><td colspan="5">TVA (19%)</td><td>${fmt(tva)}</td></tr>
   <tr><td colspan="5"><b>TTC</b></td><td><b>${fmt(Math.round((ht+tva)*100)/100)}</b></td></tr></table>
-  <table style="margin-top:34px"><tr>
+  <table style="margin-top:26px; page-break-inside:avoid"><tr>
     <td style="border:none; width:33%"><b><u>DISTRICT GAZ</u></b><br><br>Nom :<br>Fonction :<br><br>Signature :</td>
     <td style="border:none; width:33%"><b><u>Responsable d'intervention</u></b><br><br>Nom : ${esc(iv.intervenant_name||"")}<br><br><br>Signature :</td>
     <td style="border:none; width:33%"><b><u>Entreprise</u></b><br><br>Nom : <b>${esc(co.name||"")}</b><br><br><br>Signature :</td>
@@ -1011,6 +1026,7 @@ function printAttachement(ivid){
   const cl = byId(DB.clients, iv.client_id) || {};
   const dfr = s => { const m = String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/); return m? m[3]+"/"+m[2]+"/"+m[1] : (s||""); };
   printDoc(`<div dir="ltr">
+  <style>th,td{padding:5px 7px !important; font-size:13px !important}</style>
   <div style="text-align:center; border-bottom:3px solid #00539B; padding-bottom:8px; margin-bottom:10px; color:#00539B">
     <div style="font-size:18px"><b>الشركة الجزائرية للكهرباء والغاز — التوزيع</b></div>
     <div style="font-size:15px"><b>Société Algérienne de l'Électricité et du Gaz — Distribution</b></div>
@@ -1019,7 +1035,7 @@ function printAttachement(ivid){
     <div style="color:#16283c">${esc(cl.agency||"")}</div>
   </div>
   <div style="text-align:right">Alger le <b>${dfr((iv.workcard||{}).date_end || iv.date_asked)}</b></div>
-  <div style="text-align:center; font-size:19px; color:#00539B; margin:6px 0 4px"><b><u>ATTACHEMENT N°</u></b> <span style="color:#16283c">............</span></div>
+  <div style="text-align:center; font-size:19px; color:#00539B; margin:6px 0 4px"><b><u>ATTACHEMENT N°</u></b> <span style="color:#16283c">${esc(iv.att_no||"............")}</span></div>
   <div class="kv" style="direction:ltr; text-align:left; margin-top:10px">
     <div>Entreprise: <b>${esc(co.name||"")}</b></div>
     <div>REF marché à commande (dépannage): <b>${esc(c? c.ref:"—")}</b></div>
@@ -1035,10 +1051,10 @@ function printAttachement(ivid){
     <tr><td style="border-color:#00539B">TVA 19%</td><td style="border-color:#00539B">${fmt(tva)}</td></tr>
     <tr><td style="border-color:#00539B; background:#e8f1fa"><b>TOTAL TTC</b></td><td style="border-color:#00539B; background:#e8f1fa"><b>${fmt(ht+tva)}</b></td></tr>
   </table>
-  <table style="margin-top:30px; border:none"><tr style="border:none">
-    <td style="border:none; text-align:center"><b>Directeur d'agence</b><br><br>........................</td>
-    <td style="border:none; text-align:center"><b>Contrôleur</b><br>${esc(iv.controller? (iv.controller.by||"") : "")}<br>........................</td>
+  <table style="margin-top:26px; border:none; page-break-inside:avoid"><tr style="border:none">
     <td style="border:none; text-align:center"><b>L'entreprise</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Contrôleur</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Directeur d'agence</b><br><br>........................</td>
   </tr></table></div>`);
 }
 function printInvoice(fid){
@@ -1099,8 +1115,8 @@ function printFiche(ivid){
   const t = byId(DB.teams, iv.team_id);
   const blank = v => v? esc(v) : "........................";
   const secTable = (section, label)=>{
-    const planned = iv.lines.filter(l=>(l.section||"MEO")===section && (+l.qty_planned||0) > 0);
-    const extra = section === "MEO"? 6 : 3;
+    const planned = iv.lines.filter(l=>(l.section||"MEO")===section && ((+l.qty_planned||0) > 0 || (+l.qty_done||0) > 0 || (iv.work_cat && lineCat(l) === iv.work_cat)));
+    const extra = section === "MEO"? Math.max(2, 8 - planned.length) : Math.max(1, 4 - planned.length);
     let rows = planned.map(l=>`<tr style="height:36px"><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td></td><td></td></tr>`).join("");
     for(let i=0;i<extra;i++) rows += `<tr style="height:36px"><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
     return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
@@ -1118,6 +1134,7 @@ function printFiche(ivid){
     <div>Téléphone du demandeur: <b>${blank(iv.caller_phone)}</b></div>
     <div>Type du demandeur: <b>${blank(iv.caller_type)}</b></div>
     <div>Type de service (نوع الخدمة): <b>${blank(iv.service_type)}</b></div>
+    ${iv.work_cat? `<div>Catégorie des travaux (صنف الأشغال): <b>${esc(WORK_CATS[iv.work_cat]||"")}</b></div>` : ""}
     <div>Lieu (المكان): <b>${blank(iv.site)}</b></div>
     <div>Intervenant (اسم المتدخل): <b>${blank(w.intervenant_name)}</b></div>
     <div>Téléphone de l'intervenant: <b>${blank(w.intervenant_phone)}</b></div>
