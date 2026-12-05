@@ -741,6 +741,9 @@ function vStock(){
     <input id="st_qty" type="number" step="any" placeholder="الكمية" style="flex:1">
     <input id="st_min" type="number" step="any" placeholder="حد التنبيه" style="flex:1">
     <button class="btn ok" onclick="stockAdd()">+ إضافة مادة</button>
+    <button class="btn blue" onclick="document.getElementById('buyScanFile').click()">📥 استيراد فاتورة شراء (سكان)</button>
+    <input type="file" id="buyScanFile" accept="image/*,.pdf" style="display:none" onchange="importPurchaseScan(this)">
+    <span id="buyScanStatus" class="mut"></span>
   </div></div>
   <div class="card"><h2>المواد (${DB.stock.length})</h2>
   ${DB.stock.length? `<table><tr><th>المادة</th><th>الوحدة</th><th>الكمية الحالية</th><th>الحالة</th><th>حد التنبيه</th><th>آخر حركة</th><th></th></tr>${rows}</table>` : `<div class="empty">المخزون فارغ — زيد أول مادة.</div>`}</div>
@@ -1014,7 +1017,11 @@ function vAttachements(){
     </div></div>`;
   }).join("");
   return `<div class="card"><h2>📋 الأتاشمو والمطابقة</h2>
-  <p class="mut">الأتاشمو يتولد مباشرة من بطاقة التدخل (نفس البنود والكميات)، والفاتورة تُبنى مطابقة للأتاشمو. أي نقص في البطاقة ولا اختلاف في المبالغ يظهر هنا كتنبيه.</p></div>
+  <p class="mut">الأتاشمو يتولد مباشرة من بطاقة التدخل (نفس البنود والكميات)، والفاتورة تُبنى مطابقة للأتاشمو. أي نقص في البطاقة ولا اختلاف في المبالغ يظهر هنا كتنبيه.</p>
+  <div class="row" style="margin-top:8px"><button class="btn blue" onclick="document.getElementById('attScanFile').click()">📥 استيراد أتاشمو من سكان (صورة / PDF)</button>
+  <input type="file" id="attScanFile" accept="image/*,.pdf" style="display:none" onchange="importAttachementScan(this)">
+  <span id="scanStatus" class="mut"></span></div>
+  <p class="mut">ارفع صورة ولا PDF تاع أتاشمو موقّع — المنصة تقراه وتستخرج الرقم والديستريكت والأمر والبنود والكميات، وتنشئ التدخل واجدًا للمراجعة. القراءة تتم كي تكون متصل بالإنترنت.</p></div>
   ${cards || '<div class="card"><div class="empty">لا توجد تدخلات بعد.</div></div>'}`;
 }
 
@@ -1126,5 +1133,192 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _defer
 document.getElementById("btnInstall").addEventListener("click", async () => { if(_deferredInstall){ _deferredInstall.prompt(); await _deferredInstall.userChoice; _deferredInstall = null; } else { alert("لتثبيت التطبيق على هذا الجهاز:\n\n• في الحاسوب (Chrome): اضغط على النقاط الثلاث ⋮ أعلى المتصفح ← «Diffuser, enregistrer et partager» ← «Installer la page en tant qu'application».\n• في الهاتف (Chrome): اضغط على النقاط الثلاث ⋮ ← «Ajouter à l'écran d'accueil» / «تثبيت التطبيق».\n\nتتخلق أيقونة على سطح المكتب / الشاشة الرئيسية تدخل بها مباشرة."); } });
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 </script>
+<script>
+/* ===== v31: Scan import (OCR) — attachement + purchase invoice ===== */
+function _normName(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, " ").replace(/\s+/g, " ").trim(); }
+function _loadScript(src){ return new Promise((res, rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+async function _fileToCanvas(file){
+  if(file.type === "application/pdf" || /\.pdf$/i.test(file.name)){
+    if(!window.pdfjsLib){ await _loadScript("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"; }
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+    const page = await pdf.getPage(1);
+    const vp = page.getViewport({scale: 2});
+    const cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+    await page.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+    return cv;
+  }
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = rej; i.src = url; });
+  const scale = Math.min(1, 2000 / img.width);
+  const cv = document.createElement("canvas"); cv.width = img.width * scale; cv.height = img.height * scale;
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  URL.revokeObjectURL(url);
+  return cv;
+}
+async function _ocrCanvas(cv, statusEl){
+  if(!window.Tesseract) await _loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js");
+  const worker = await Tesseract.createWorker("fra");
+  statusEl.textContent = "⏳ القراءة جارية… (قد تأخذ دقيقة)";
+  const result = await worker.recognize(cv);
+  await worker.terminate();
+  return (result && result.data && result.data.text) || "";
+}
+function _scanThumb(cv){
+  try{
+    const max = 1100, sc = Math.min(1, max / cv.width);
+    const c2 = document.createElement("canvas"); c2.width = cv.width * sc; c2.height = cv.height * sc;
+    c2.getContext("2d").drawImage(cv, 0, 0, c2.width, c2.height);
+    const d = c2.toDataURL("image/jpeg", 0.72);
+    return d.length < 900000 ? d : null;
+  }catch(e){ return null; }
+}
+function _numTok(tok){
+  let t = String(tok).replace(/[^0-9.,]/g, "");
+  if(!t) return null;
+  t = t.replace(/,/g, ".");
+  const parts = t.split(".");
+  if(parts.length > 2) t = parts.slice(0, -1).join("") + "." + parts[parts.length - 1];
+  const v = parseFloat(t);
+  return isNaN(v) ? null : v;
+}
+function _tokens(text){ return text.split(/\s+/).map(t => ({raw: t, num: _numTok(t)})).filter(t => t.raw.length); }
+function _findDate(text){
+  const m = text.match(/(\d{2})[\/\-.](\d{2})[\/\-.](\d{4})/);
+  return m ? (m[3] + "-" + m[2] + "-" + m[1]) : "";
+}
+function parseAttachement(text){
+  const out = { att_no: "", district: "", os_no: "", os_date: "", title: "", date: "", isGaz: false };
+  let m = text.match(/ATTACHEMENT\s*N°\s*:?\s*([0-9]{1,3}\s*\/\s*[0-9]{4})/i); if(m) out.att_no = m[1].replace(/\s+/g, "");
+  m = text.match(/District\s*:?\s*([A-Za-zÀ-ÿ' -]{2,40})/i); if(m) out.district = m[1].trim().replace(/\s{2,}.*$/, "");
+  m = text.match(/Commande\s*N°\s*:?\s*([0-9]+)/i); if(m) out.os_no = m[1];
+  m = text.match(/Commande\s*N°\s*:?\s*[0-9]+\s+du\s*(\d{2}[\/\-.]\d{2}[\/\-.]\d{4})/i); if(m) out.os_date = _findDate(m[1]);
+  m = text.match(/Affaire\s*:?\s*(.+)/i); if(m) out.title = m[1].trim().slice(0, 160);
+  m = text.match(/Date\s*:?\s*(\d{2}[\/\-.]\d{2}[\/\-.]\d{4})/i); if(m) out.date = _findDate(m[1]);
+  if(!out.date) out.date = _findDate(text);
+  out.isGaz = /\/\s*gaz/i.test(text) || /annexe\s*3/i.test(text) || /district\s*gaz/i.test(text);
+  return out;
+}
+function _chainsEndingAt(toks, i){
+  /* candidate values for a French-formatted number ending at token i (space-separated thousands groups before it) */
+  const out = [];
+  if(toks[i].num === null) return out;
+  out.push({ value: toks[i].num, start: i });
+  let mult = 1000;
+  for(let b = 1; b <= 2; b++){
+    const j = i - b; if(j < 0) break;
+    const raw = String(toks[j].raw);
+    if(/[.,]/.test(raw)) break;
+    const digits = raw.replace(/[^0-9]/g, "");
+    if(!digits || digits.length > 3 || digits !== raw) break;
+    if(b === 2){
+      const mid = String(toks[i - 1].raw).replace(/[^0-9]/g, "");
+      if(mid.length !== 3) break;
+    }
+    const val = toks[j].num * mult + out[out.length - 1].value;
+    out.push({ value: val, start: j });
+    mult *= 1000;
+  }
+  return out;
+}
+function matchLinesByPrice(contract, text){
+  const toks = _tokens(text);
+  const found = [];
+  (contract.lines || []).forEach(L => {
+    const price = +L.price; if(!price) return;
+    const tol = Math.max(0.5, price * 0.00005);
+    let done = false;
+    for(let i = 0; i < toks.length && !done; i++){
+      if(toks[i].num === null) continue;
+      const chains = _chainsEndingAt(toks, i);
+      for(const ch of chains){
+        if(Math.abs(ch.value - price) > tol) continue;
+        /* qty = nearest numeric token before the chain start */
+        let qty = null, qpos = -1;
+        for(let j = ch.start - 1; j >= Math.max(0, ch.start - 3); j--){ if(toks[j].num !== null){ qty = toks[j].num; qpos = j; break; } }
+        if(qty === null || qty <= 0 || qty > 100000) continue;
+        /* total check: next number after the price should be ~ qty x price when present */
+        let confirmed = false, sawNext = false;
+        for(let k = i + 1; k <= Math.min(toks.length - 1, i + 4) && !confirmed; k++){
+          if(toks[k].num === null) continue;
+          sawNext = true;
+          const tch = _chainsEndingAt(toks, k);
+          for(const tc of tch){ if(Math.abs(tc.value - qty * price) < 2){ confirmed = true; break; } }
+          if(toks[k].num > price * 1.5 && !confirmed) break;
+        }
+        if(sawNext && !confirmed) continue;
+        found.push({ code: L.code, qty });
+        done = true; break;
+      }
+    }
+  });
+  return found;
+}
+async function importAttachementScan(input){
+  const file = input.files && input.files[0]; input.value = "";
+  const st = document.getElementById("scanStatus");
+  if(!file) return;
+  try{
+    st.textContent = "⏳ تجهيز السكان…";
+    const cv = await _fileToCanvas(file);
+    const text = await _ocrCanvas(cv, st);
+    if(!text || text.length < 30) throw new Error("النص المقروء قصير بزاف — جرّب صورة أوضح");
+    const p = parseAttachement(text);
+    const contract = DB.contracts.find(c => p.isGaz ? /gaz/i.test((c.ref||"") + " " + (c.title||"")) : /elec|élec/i.test((c.ref||"") + " " + (c.title||""))) || DB.contracts[0];
+    if(!contract) throw new Error("لا يوجد عقد في المنصة");
+    const matched = matchLinesByPrice(contract, text);
+    const lines = (contract.lines || []).map(L => {
+      const f = matched.find(x => x.code === L.code);
+      return { code: L.code, designation: L.designation, unit: L.unit, price: L.price, section: L.section || "MEO", qty_planned: 0, qty_done: f ? f.qty : 0 };
+    });
+    const id = ++DB.seq.interv;
+    const iv = { id, ref: "INT-" + String(id).padStart(4, "0"), title: p.title || ("أتاشمو مستورد " + (p.att_no || "")), client_id: DB.clients[0] ? DB.clients[0].id : 1,
+      contract_id: contract.id, team_id: null, site: "", date_asked: p.date || today(), caller_name: "", caller_phone: "", caller_type: "", service_type: p.isGaz ? "Gaz" : "Électricité",
+      ticket: "", client_phone: "", meter_no: "", client_ref: "", os_no: p.os_no, os_date: p.os_date, district: p.district, att_no: p.att_no,
+      direction_id: null, agency_name: "", status: "validated", validated_at: p.date || today(),
+      lines, workcard: { date_start: p.date || "", date_end: p.date || "", intervenant_name: "", intervenant_phone: "", workers: "", description: "", materials: "" },
+      invoice_id: null, imported: true, scan: _scanThumb(cv) };
+    DB.interventions.push(iv); saveDB();
+    st.textContent = "";
+    alert("✅ تم استيراد الأتاشمو:\n• الرقم: " + (p.att_no || "—") + "\n• العقد: " + (contract.ref || "") + "\n• بنود مقروءة بالكميات: " + matched.length + "\n\nافتح ملف التدخل " + iv.ref + " وراجع الكميات قبل إنشاء الفاتورة.");
+    VIEW = "interventions"; OPEN_IV = id; render();
+  }catch(e){ st.textContent = ""; alert("⚠️ الاستيراد ما كملش: " + (e.message || e) + "\nتأكد من الاتصال بالإنترنت ووضوح الصورة، ولا سجّل التدخل يدويًا."); }
+}
+async function importPurchaseScan(input){
+  const file = input.files && input.files[0]; input.value = "";
+  const st = document.getElementById("buyScanStatus");
+  if(!file) return;
+  try{
+    st.textContent = "⏳ تجهيز السكان…";
+    const cv = await _fileToCanvas(file);
+    const text = await _ocrCanvas(cv, st);
+    if(!text || text.length < 30) throw new Error("النص المقروء قصير بزاف — جرّب صورة أوضح");
+    const rows = [];
+    text.split(/\n/).forEach(line => {
+      if(/total|tva|ttc|facture|fournisseur|client|date/i.test(line)) return;
+      const nums = (line.match(/\d[\d\s]*([.,]\d+)?/g) || []).map(_numTok).filter(v => v !== null);
+      const words = line.replace(/[0-9.,%]/g, " ").replace(/\s+/g, " ").trim();
+      if(nums.length >= 2 && words.replace(/[^A-Za-zÀ-ÿ]/g, "").length >= 3){
+        const qty = nums[0], price = nums[1];
+        if(qty > 0 && qty <= 100000 && price > 0) rows.push({ name: words.slice(0, 60), qty, price });
+      }
+    });
+    if(!rows.length) throw new Error("ما لقيت حتى بند (اسم + كمية + سعر) في الفاتورة");
+    let added = 0;
+    rows.forEach(r => {
+      const key = _normName(r.name);
+      let item = DB.stock.find(s => _normName(s.name) === key);
+      if(!item){ item = { id: ++DB.seq.stock, name: r.name, unit: "UN", qty: 0, min: 0, price: r.price }; DB.stock.push(item); }
+      item.qty = (+item.qty || 0) + r.qty; item.price = r.price;
+      DB.stock_moves.unshift({ id: ++DB.seq.move, item_id: item.id, type: "in", qty: r.qty, date: today(), note: "فاتورة شراء (سكان)", interv_ref: "" });
+      added++;
+    });
+    saveDB(); st.textContent = "";
+    alert("✅ تم استيراد فاتورة الشراء: " + added + " بند دخلوا للمخزون.\nراجع الكميات والأسعار في جدول المخزون وصحح إذا لزم.");
+    render();
+  }catch(e){ st.textContent = ""; alert("⚠️ الاستيراد ما كملش: " + (e.message || e) + "\nتأكد من الاتصال ووضوح الصورة، ولا استعمل «+ دخول» يدويًا."); }
+}
+</script>
+
 </body>
 </html>
