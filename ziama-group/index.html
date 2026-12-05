@@ -957,7 +957,7 @@ function importDB(ev){
 }
 
 /* ===== قفل الدخول / تسجيل الخروج ===== */
-function lockNow(){ sessionStorage.removeItem("gaselac_unlocked"); location.reload(); }
+function lockNow(){ sessionStorage.removeItem("gaselac_unlocked"); location.href = "../"; }
 function unlockTry(){
   const v = document.getElementById("lockPin").value.trim();
   const saved = localStorage.getItem("gaselac_lock") || "";
