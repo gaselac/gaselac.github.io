@@ -65,6 +65,25 @@ textarea{resize:vertical; min-height:64px}
 .kv b{color:var(--navy)}
 .empty{padding:26px; text-align:center; color:var(--muted)}
 @media print{ header,nav,.noprint{display:none !important} body{background:#fff} main{padding:0} .card{border:none} }
+html,body{overflow-x:hidden}
+img{max-width:100%}
+.tblwrap{overflow-x:auto; -webkit-overflow-scrolling:touch; max-width:100%}
+.tblwrap table{min-width:540px}
+@media (max-width:700px){
+  header{flex-wrap:wrap; padding:10px 12px; gap:8px}
+  header img{width:40px; height:40px}
+  header .brand h1{font-size:19px}
+  header .brand p{font-size:11px}
+  header .hdr-btn{padding:7px 9px; font-size:12px}
+  main{padding:10px 8px 30px}
+  nav{padding:8px 8px 0}
+  nav button{flex:1 1 30%; font-size:13px; padding:9px 6px}
+  .card{padding:12px 10px}
+  .card h2{font-size:18px}
+  input,select,textarea{font-size:16px}
+  .kv{grid-template-columns:1fr !important}
+  .tiles{grid-template-columns:repeat(2,1fr) !important}
+}
 .doc{background:#fff; padding:10px 4px}
 .doc .doc-head{display:flex; align-items:center; gap:14px; border-bottom:3px solid var(--amber); padding-bottom:10px; margin-bottom:14px}
 .doc .doc-head img{width:64px; height:64px}
@@ -419,6 +438,7 @@ function render(){
   if(VIEW !== "home") app.innerHTML = `<div style="margin-bottom:10px"><button class="btn alt" onclick="goBack()">↩ رجوع${HIST_STACK.length? " — للصفحة اللي كنت فيها" : " — للرئيسية"}</button></div>` + app.innerHTML;
   const ga = globalAlerts();
   if(ga.length) app.innerHTML = `<div style="background:#fdf3e7; border:2px solid #e67e22; border-radius:10px; padding:8px 12px; margin-bottom:10px; cursor:pointer" onclick="goView('dashboard')"><b>🔔 تنبيهات (${ga.length}):</b> ${ga.slice(0,3).map(a=> esc(a.icon + " " + a.txt)).join(" · ")}${ga.length > 3? ` · <u>+${ga.length - 3} أخرى — اضغط لعرض الكل في لوحة القيادة</u>` : ""}</div>` + app.innerHTML;
+  app.querySelectorAll("table").forEach(t => { if(t.parentElement && !t.parentElement.classList.contains("tblwrap")){ const w = document.createElement("div"); w.className = "tblwrap"; t.parentElement.insertBefore(w, t); w.appendChild(t); } });
 }
 
 /* ============ Dashboard ============ */
