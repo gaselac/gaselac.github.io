@@ -261,6 +261,8 @@ function mergeInvoices(){ let ch = false; (DB.invoices||[]).forEach(f => { if(!f
   if(f.resent_count === undefined){ f.resent_count = 0; ch = true; } if(f.last_sent_date === undefined){ f.last_sent_date = ""; ch = true; } });
   if(ch) saveDB(); }
 mergeInvoices();
+function mergeExpenses(){ if(!Array.isArray(DB.expenses)) DB.expenses = []; }
+mergeExpenses();
 function mergeContractTypes(){
   (DB.contracts||[]).forEach(c => { if(!c.type) c.type = /gaz/i.test((c.ref||"") + " " + (c.title||"")) ? "gaz" : "elec"; });
 }
@@ -944,11 +946,61 @@ function vInvoiceView(){
 
 
 /* ===== Accounting merged view (المحاسبة والفواتير والمخزون) ===== */
+
+/* ===== Expenses (المصاريف) ===== */
+let EXP_MONTH = "";
+function addExpense(e){ e.preventDefault(); const f = new FormData(e.target);
+  DB.expenses.push({ id: (DB.seq.exp = (DB.seq.exp||700) + 1), date: f.get("date")||today(), label: f.get("label"), amount: +f.get("amount")||0,
+    kind: f.get("kind")||"direct", nature: f.get("nature")||"variable", category: f.get("category")||"أخرى",
+    intervention_id: f.get("intervention_id")? +f.get("intervention_id") : null, notes: f.get("notes")||"" });
+  saveDB(); render(); }
+function delExpense(id){ if(!confirm("حذف هذا المصروف؟")) return; DB.expenses = DB.expenses.filter(x=>x.id!==id); saveDB(); render(); }
+function vExpenses(){
+  const all = DB.expenses||[];
+  const months = [...new Set(all.map(x=>(x.date||"").slice(0,7)).filter(Boolean))].sort().reverse();
+  const list = EXP_MONTH? all.filter(x=>(x.date||"").startsWith(EXP_MONTH)) : all;
+  const sum = arr => arr.reduce((a,x)=>a+(+x.amount||0),0);
+  const direct = list.filter(x=>x.kind==="direct"), indirect = list.filter(x=>x.kind!=="direct");
+  const fixed = list.filter(x=>x.nature==="fixed"), variable = list.filter(x=>x.nature!=="fixed");
+  const invAllTTC = DB.invoices.reduce((a,x)=>a+(+x.total_ttc||0),0);
+  const rows = [...list].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>{ const iv = x.intervention_id? byId(DB.interventions, x.intervention_id) : null;
+    return `<tr><td>${esc(x.date||"")}</td><td><b>${esc(x.label)}</b>${x.notes? `<br><span class="mut">${esc(x.notes)}</span>` : ""}</td><td>${esc(x.category||"")}</td>
+    <td>${x.kind==="direct"? '<span class="pill info">🎯 مباشرة</span>' : '<span class="pill warn">🏢 غير مباشرة</span>'}</td>
+    <td>${x.nature==="fixed"? '<span class="pill ok">📌 ثابتة</span>' : '<span class="pill info">🔄 متغيرة</span>'}</td>
+    <td>${iv? esc(iv.ref) : "—"}</td><td><b>${fmt(x.amount)}</b></td>
+    <td><button class="btn sm danger" onclick="delExpense(${x.id})">🗑</button></td></tr>`; }).join("");
+  const ivOpts = DB.interventions.map(i=>`<option value="${i.id}">${esc(i.ref)} — ${esc(i.title)}</option>`).join("");
+  return `<div class="grid">
+    <div class="stat"><span>💸 مجموع المصاريف</span><b>${fmt(sum(list))} دج</b></div>
+    <div class="stat"><span>🎯 مباشرة</span><b>${fmt(sum(direct))} دج</b></div>
+    <div class="stat"><span>🏢 غير مباشرة</span><b>${fmt(sum(indirect))} دج</b></div>
+    <div class="stat"><span>📌 ثابتة</span><b>${fmt(sum(fixed))} دج</b></div>
+    <div class="stat"><span>🔄 متغيرة</span><b>${fmt(sum(variable))} دج</b></div>
+    <div class="stat"><span>⚖️ الفواتير TTC − المصاريف (الكل)</span><b>${fmt(invAllTTC - sum(all))} دج</b></div>
+  </div>
+  <div class="card"><h2>💸 المصاريف — تسجيل مصروف</h2>
+  <form onsubmit="addExpense(event)"><div class="row">
+    <div><label>التاريخ</label><input name="date" type="date" value="${today()}"></div>
+    <div class="grow"><label>البيان *</label><input name="label" required placeholder="مثال: وقود فرقة درارية، كراء المحل..."></div>
+    <div><label>المبلغ (دج) *</label><input name="amount" type="number" step="0.01" min="0" required></div>
+    <div><label>النوع</label><select name="kind"><option value="direct">🎯 مباشرة</option><option value="indirect">🏢 غير مباشرة</option></select></div>
+    <div><label>الطبيعة</label><select name="nature"><option value="variable">🔄 متغيرة</option><option value="fixed">📌 ثابتة</option></select></div>
+    <div><label>الفئة</label><select name="category"><option>وقود ونقل</option><option>أجور ويد عاملة</option><option>مواد ومشتريات</option><option>كراء</option><option>تأمينات</option><option>صيانة وإصلاح</option><option>اتصالات وانترنت</option><option>ضرائب ورسوم</option><option>أخرى</option></select></div>
+    <div><label>التدخل المرتبط (للمباشرة)</label><select name="intervention_id"><option value="">— بلا ربط —</option>${ivOpts}</select></div>
+    <div class="grow"><label>ملاحظات</label><input name="notes"></div>
+  </div><button class="btn ok" style="margin-top:8px">+ تسجيل المصروف</button></form></div>
+  <div class="card"><h2>📋 سجل المصاريف (${list.length})</h2>
+  <div class="row"><div><label>تصفية بالشهر</label><select onchange="EXP_MONTH=this.value; render()"><option value="">— كل الشهور —</option>${months.map(m=>`<option value="${m}" ${m===EXP_MONTH? "selected" : ""}>${m}</option>`).join("")}</select></div></div>
+  ${list.length? `<table><tr><th>التاريخ</th><th>البيان</th><th>الفئة</th><th>النوع</th><th>الطبيعة</th><th>التدخل</th><th>المبلغ (دج)</th><th></th></tr>${rows}</table>` : '<div class="empty">لا مصاريف مسجلة بعد.</div>'}</div>`;
+}
+
 function vAccounting(){
   return `<div class="card"><h2>🧾 المحاسبة والفواتير والمخزون</h2>
   <div class="row"><button class="btn blue" onclick="document.getElementById('acc-invoices').scrollIntoView({behavior:'smooth'})">🧾 الفواتير ومتابعة الدفع</button>
+  <button class="btn blue" onclick="document.getElementById('acc-expenses').scrollIntoView({behavior:'smooth'})">💸 المصاريف</button>
   <button class="btn blue" onclick="document.getElementById('acc-stock').scrollIntoView({behavior:'smooth'})">📦 المخزون والعهدة</button></div></div>
   <div id="acc-invoices">${vInvoices()}</div>
+  <div id="acc-expenses">${vExpenses()}</div>
   <div id="acc-stock">${vStock()}</div>`;
 }
 function payPill(f){ if(f.pay_status === "paid") return '<span class="pill ok">✅ مدفوعة</span>';
@@ -1394,7 +1446,9 @@ function attBuildStart(ivid){
     picks: (iv.lines||[]).filter(l => (+l.qty_done) > 0).map(l => ({ code: l.code||"", designation: l.designation||"", unit: l.unit||"UN", price: +l.price||0, section: l.section||"MEO", qty: +l.qty_done, manual: false })) };
   VIEW = "attachements"; render();
 }
-function attBuildContract(cid){ if(!ATTB) return; ATTB.contract_id = +cid; ATTB.picks = []; ATTB.removed = []; render(); }
+function attBuildContract(cid){ if(!ATTB) return; const nc = byId(DB.contracts, +cid); const oc = byId(DB.contracts, ATTB.contract_id);
+  if(nc && oc && nc.type !== oc.type && ATTB.picks.some(x => (+x.qty) > 0) && !confirm("راك تبدّل نوع العقد من " + (oc.type === "gaz"? "🔥 غاز" : "⚡ كهرباء") + " لـ " + (nc.type === "gaz"? "🔥 غاز" : "⚡ كهرباء") + " — الأرتيكل المختارة تتنحّى. متأكد؟")){ render(); return; }
+  ATTB.contract_id = +cid; ATTB.picks = []; ATTB.removed = []; render(); }
 function attBuildAdd(){ const sel = document.getElementById("attb_line"); if(!sel || sel.value === "") return;
   const c = byId(DB.contracts, ATTB.contract_id); const l = (c.lines||[])[+sel.value]; if(!l) return;
   if(ATTB.picks.some(x => x.code === (l.code||"") && x.designation === l.designation && !x.manual)){ alert("هذه الأرتيكل مضافة أصلًا — عدّل الكمية في الجدول."); return; }
