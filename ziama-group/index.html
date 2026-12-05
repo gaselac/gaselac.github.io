@@ -229,7 +229,12 @@ const DIR_SEED = [
   { name_ar:"الحراش", name_fr:"Direction de Distribution El Harrach", districts:[], agencies:[] },
   { name_ar:"سيدي عبد الله", name_fr:"Direction de Distribution Sidi Abdellah", districts:[], agencies:[] },
   { name_ar:"الدار البيضاء", name_fr:"Direction de Distribution Dar El Beïda", districts:[], agencies:[] },
-  { name_ar:"بولوغين", name_fr:"Direction de Distribution Bologhine", districts:[], agencies:[] },
+  { name_ar:"بولوغين", name_fr:"Direction de Distribution Bologhine", districts:[], agencies:[
+    {name_ar:"بولوغين", name_fr:"Agence commerciale Bologhine"},
+    {name_ar:"باب الواد", name_fr:"Agence commerciale Bab El Oued"},
+    {name_ar:"بوزريعة", name_fr:"Agence commerciale Bouzareah"},
+    {name_ar:"عين البنيان", name_fr:"Agence commerciale Aïn Bénian"},
+    {name_ar:"أولاد فايت", name_fr:"Agence commerciale Ouled Fayet"} ]},
   { name_ar:"بلوزداد", name_fr:"Direction de Distribution Belouizdad", districts:[], agencies:[] },
   { name_ar:"بومرداس", name_fr:"Direction de Distribution Boumerdès", districts:[], agencies:[] }
 ];
@@ -240,6 +245,8 @@ function mergeDirections(){
     if(!ex){ DB.directions.push({ id: uid("dir"), name_ar: s.name_ar, name_fr: s.name_fr, districts: (s.districts||[]).map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })), agencies: s.agencies.map(a => ({ name_ar: a.name_ar, name_fr: a.name_fr })) }); return; }
     if(!Array.isArray(ex.districts)) ex.districts = [];
     (s.districts||[]).forEach(sd => { if(!ex.districts.some(x => x.name_fr === sd.name_fr)) ex.districts.push({ name_ar: sd.name_ar, name_fr: sd.name_fr }); });
+    if(!Array.isArray(ex.agencies)) ex.agencies = [];
+    (s.agencies||[]).forEach(sa => { if(!ex.agencies.some(x => x.name_fr === sa.name_fr)) ex.agencies.push({ name_ar: sa.name_ar, name_fr: sa.name_fr }); });
   });
 }
 mergeDirections();
@@ -304,16 +311,16 @@ function teamName(id){ const t=byId(DB.teams,id); return t? t.name : "—"; }
 function esc(s){ return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
 
 const STATUS = {
-  new:        {ar:"جديدة",          cls:"b-new"},
-  dispatched: {ar:"أُرسلت للفرقة",  cls:"b-dispatched"},
-  in_progress:{ar:"قيد الإنجاز",    cls:"b-progress"},
-  done:       {ar:"منجزة — بطاقة عملية", cls:"b-done"},
-  at_controller:{ar:"عند المراقب",  cls:"b-controller"},
-  returned:   {ar:"أرجعها المراقب", cls:"b-returned"},
-  validated:  {ar:"متحقق منها",     cls:"b-validated"},
-  invoiced:   {ar:"مفوترة",         cls:"b-invoiced"},
+  new:        {ar:"قيد التجهيز",          icon:"🧰", cls:"b-new"},
+  dispatched: {ar:"انتظار الأشغال",        icon:"⏳", cls:"b-dispatched"},
+  in_progress:{ar:"الأشغال جارية",         icon:"🛠️", cls:"b-progress"},
+  done:       {ar:"أُرسل الملف",           icon:"📤", cls:"b-done"},
+  at_controller:{ar:"انتظار المراقب والمدير", icon:"✍️", cls:"b-controller"},
+  returned:   {ar:"أرجعها المراقب",        icon:"↩️", cls:"b-returned"},
+  validated:  {ar:"انتظار الأتاشمو والفوترة", icon:"📋", cls:"b-validated"},
+  invoiced:   {ar:"تمت الفوترة",           icon:"🧾", cls:"b-invoiced"},
 };
-function badge(st){ const s=STATUS[st]||STATUS.new; return `<span class="badge ${s.cls}">${s.ar}</span>`; }
+function badge(st){ const s=STATUS[st]||STATUS.new; return `<span class="badge ${s.cls}">${s.icon||""} ${s.ar}</span>`; }
 function sectionSum(lines, section, field){ return lines.filter(l=>(l.section||"MEO")===section).reduce((a,l)=> a + (+l.price||0) * (+l[field]||0), 0); }
 function intervTotal(iv, field){ return sectionSum(iv.lines,"MEO",field) + sectionSum(iv.lines,"FOUR",field)*1.15; }
 function moneyWords(n){
@@ -367,7 +374,7 @@ function vDashboard(){
   const atCtrl = iv.filter(i=>i.status==="at_controller").length;
   const validated = iv.filter(i=>i.status==="validated").length;
   const waitCA = iv.filter(i=>i.status==="validated").reduce((a,x)=>a + Math.round(intervTotal(x,"qty_done")*1.19*100)/100, 0);
-  const STAGE_ICONS = [["new","🆕"],["dispatched","📤"],["in_progress","🛠"],["done","📋"],["at_controller","✍️"],["validated","✅"],["invoiced","🧾"]];
+  const STAGE_ICONS = [["new","🧰"],["dispatched","⏳"],["in_progress","🛠️"],["done","📤"],["at_controller","✍️"],["validated","📋"],["invoiced","🧾"]];
   const stageIcons = st => { const order = ["new","dispatched","in_progress","done","at_controller","validated","invoiced"];
     const cur = st === "returned" ? 4 : Math.max(0, order.indexOf(st));
     return STAGE_ICONS.map(([k,ic],ix)=>`<span title="${STATUS[k].ar}" style="opacity:${ix<=cur? 1 : .25}; ${ix===cur? "font-size:17px; text-decoration:underline" : ""}">${st==="returned" && ix===4? "↩️" : ic}</span>`).join(" › "); };
@@ -584,7 +591,7 @@ function onDirChange(){
   const ds = document.getElementById("callerDistrict");
   if(!d){ ag.innerHTML = '<option value="">— اختر المديرية أولًا —</option>'; ag.disabled = true; if(ds){ ds.innerHTML = '<option value="">— اختر المديرية أولًا —</option>'; ds.disabled = true; } return; }
   ag.disabled = false;
-  if(ds){ ds.disabled = false; ds.innerHTML = '<option value="">— اختر الديستريكت —</option>' + (d.districts||[]).map(x=>`<option value="${esc(x.name_fr)}">${esc(x.name_ar)} · ${esc(x.name_fr)}</option>`).join(""); }
+  if(ds){ ds.disabled = false; ds.innerHTML = (d.districts||[]).length? '<option value="">— اختر الديستريكت —</option>' + d.districts.map(x=>`<option value="${esc(x.name_fr)}">${esc(x.name_ar)} · ${esc(x.name_fr)}</option>`).join("") : '<option value="">— لا ديستريكت مسجل لهذه المديرية — اكتبه يدويًا في الحقل اللي تحت —</option>'; }
   ag.innerHTML = '<option value="">— بدون وكالة محددة —</option>' + (d.agencies||[]).map(a=>`<option value="${esc(a.name_ar)}">وكالة ${esc(a.name_ar)} · ${esc(a.name_fr.replace("Agence commerciale ",""))}</option>`).join("");
   if(!(d.agencies||[]).length) ag.innerHTML = '<option value="">— لا وكالات مسجلة لهذه المديرية بعد (سجلها في «المؤسسات») —</option>';
 }
@@ -1081,7 +1088,7 @@ function vCards(){
     <span class="muted">${esc(clientName(iv.client_id))} · ${esc(iv.site||"")} · طلب: ${esc(iv.date_asked||"—")} · تذكرة: ${esc(iv.ticket||"—")}</span><br>
     <span class="muted">📞 المتصل: ${esc(iv.caller_name||"—")} · ${esc(iv.caller_phone||"")} · ${esc(iv.caller_type||"")}</span><br>
     <span class="muted">التنفيذ: ${esc(w.date_start||"—")} ← ${esc(w.date_end||"—")} · العمال: ${esc(w.workers||"—")}</span></div>
-    <span class="badge b-${iv.status}">${STATUS[iv.status]}</span>
+    ${badge(iv.status)}
     <button class="btn sm" onclick="openInterv(${iv.id})">✏ تعبئة البطاقة</button>
     <button class="btn sm alt" onclick="printFiche(${iv.id})">🖨 بطاقة التدخل</button>
   </div>`; }).join("")}
