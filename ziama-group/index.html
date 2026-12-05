@@ -397,6 +397,7 @@ function vDashboard(){
     ${iv.length? `<table><tr><th>المرجع</th><th>الشغل</th><th>المؤسسة</th><th>الحالة والمرحلة</th><th>تاريخ الإرسال للمراقب</th><th>قيمة الأتاشمو</th></tr>${recent}</table>` : `<div class="empty">لا توجد تدخلات بعد — ابدأ من تبويب «التدخلات».</div>`}
   </div>
   ${(DB.stock||[]).filter(s => s.qty <= (s.min||0)).length? `<div class="card" style="border:2px solid #c0392b"><h2>⚠️ تنبيه المخزون</h2><p>${(DB.stock||[]).filter(s => s.qty <= (s.min||0)).map(s => `<b>${esc(s.name)}</b>: ${fmt(s.qty)} ${esc(s.unit||"")}`).join(" · ")}</p><button class="btn sm" onclick="VIEW='stock'; render()">📦 فتح المخزون</button></div>` : ""}
+  ${(()=>{ const ex = DB.contracts.map(c => ({ c, d: c.end? Math.round((new Date(c.end + "T00:00:00") - new Date(today() + "T00:00:00")) / 86400000) : null })).filter(x => x.d !== null && x.d <= 30); return ex.length? `<div class="card" style="border:2px solid #e67e22"><h2>⏰ تنبيه صلاحية العقود</h2><p>${ex.map(x => `<b>${esc(x.c.ref)}</b>: ${x.d < 0? "منتهي من " + (-x.d) + " يوم" : "ينتهي في " + x.d + " يوم (" + esc(x.c.end) + ")"}`).join(" · ")}</p><button class="btn sm" onclick="VIEW='contracts'; render()">📄 فتح العقود</button></div>` : ""; })()}
   <div class="card"><h2>سير العمل</h2>
     <p class="mut">تدخل جديد ← أتاشمو بالأسعار الوحدوية للعقد ← إرسال للفرقة عبر واتساب ← إنجاز وبطاقة عملية ← تحقق المراقب ← فاتورة مطابقة للأتاشمو المتحقق منه.</p>
   </div>`;
@@ -465,11 +466,12 @@ function addTeam(e){ e.preventDefault(); const f=new FormData(e.target);
 
 function vContracts(){
   const cards = DB.contracts.map(c=>{
+    const expDays = c.end? Math.round((new Date(c.end + "T00:00:00") - new Date(today() + "T00:00:00")) / 86400000) : null;
     const lines = c.lines.map((l,ix)=>`<tr><td>${(l.section||"MEO")==="FOUR"? "B — Fourniture":"A — Mise en œuvre"}</td><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)} دج</td>
       <td><button class="btn sm bad" onclick="delContractLine(${c.id},${ix})">حذف</button></td></tr>`).join("");
-    return `<div class="card"><h2>📄 ${esc(c.ref)} — ${esc(c.title)} ${c.type==="gaz"? '<span class="badge b-controller">🔥 غاز</span>' : '<span class="badge b-validated">⚡ كهرباء</span>'}</h2>
+    return `<div class="card"><h2>📄 ${esc(c.ref)} — ${esc(c.title)} ${c.type==="gaz"? '<span class="badge b-controller">🔥 غاز</span>' : '<span class="badge b-validated">⚡ كهرباء</span>'} ${expDays !== null && expDays <= 30? `<span class="badge b-returned">${expDays < 0? "⏰ العقد منتهي" : "⏰ ينتهي في " + expDays + " يوم"}</span>` : ""} <button class="btn sm" type="button" onclick="openContract(${c.id})">${OPEN_CONTRACT === c.id? "📁 إغلاق العقد" : "📂 فتح العقد"}</button></h2>
       <div class="kv mb"><div>المؤسسة: <b>${esc(clientName(c.client_id))}</b></div><div>من: <b>${esc(c.start||"—")}</b> إلى: <b>${esc(c.end||"—")}</b></div></div>
-      <table><tr><th>القسم</th><th>الرمز</th><th>التعيين (الخدمة)</th><th>الوحدة</th><th>السعر الوحدوي</th><th></th></tr>${lines||'<tr><td colspan="5" class="mut">لا توجد بنود أسعار بعد.</td></tr>'}</table>
+      ${OPEN_CONTRACT === c.id? `<table><tr><th>القسم</th><th>الرمز</th><th>التعيين (الخدمة)</th><th>الوحدة</th><th>السعر الوحدوي</th><th></th></tr>${lines||'<tr><td colspan="5" class="mut">لا توجد بنود أسعار بعد.</td></tr>'}</table>
       <form class="mt" onsubmit="addContractLine(event,${c.id})"><div class="row">
         <div><label>القسم</label><select name="section"><option value="MEO">A — Mise en œuvre (أشغال)</option><option value="FOUR">B — Fourniture (توريدات)</option></select></div>
         <div><label>الرمز</label><input name="code" placeholder="1.01"></div>
@@ -484,7 +486,7 @@ function vContracts(){
         ${(c.docs||[]).map((d,ix)=>`<div class="row" style="margin-top:6px"><span class="grow">📄 ${esc(d.name)} <span class="mut">(${Math.max(1,Math.round((d.size||0)/1024))} Ko · ${esc(d.date||"")})</span></span><a class="btn sm blue" href="${d.data}" download="${esc(d.name)}">فتح / تحميل</a><button class="btn sm bad" type="button" onclick="delContractDoc(${c.id},${ix})">حذف</button></div>`).join("")}
         <div class="mt"><label class="btn sm">+ إضافة وثيقة (PDF أو صورة)<input type="file" accept=".pdf,image/*" style="display:none" onchange="addContractDoc(${c.id}, this)"></label>
         <span class="mut">حدّ أقصى ~1.5MB للوثيقة في هذه النسخة (التخزين المحلي).</span></div>
-      </div>
+      </div>` : `<p class="mut">📋 ${c.lines.length} بند سعر · 📁 ${(c.docs||[]).length} وثيقة — العقد مغلق، اضغط «📂 فتح العقد» لعرض جدول الأسعار والوثائق.</p>`}
     </div>`;}).join("");
   const clientOpts = DB.clients.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
   return `<div class="card"><h2>إضافة عقد</h2>
@@ -509,6 +511,8 @@ function delRow(kind,id){ if(!confirm("تأكيد الحذف؟")) return; DB[kin
 
 /* ============ Interventions ============ */
 let OPEN_IV = null;
+let OPEN_CONTRACT = null;
+function openContract(id){ OPEN_CONTRACT = (OPEN_CONTRACT === id ? null : id); render(); }
 function vInterventions(){
   const contractOpts = DB.contracts.map(c=>`<option value="${c.id}">${esc(c.ref)} — ${esc(clientName(c.client_id))}</option>`).join("");
   const teamOpts = DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
@@ -761,7 +765,10 @@ function custodyRows(){
   if(!gs.length) return "";
   const rows = gs.map(g => {
     const item = byId(DB.stock, g.sid); if(!item) return "";
-    return `<tr><td><b>${esc(teamName(g.tid))}</b>${g.holder? `<br><span class="mut">👤 عند: ${esc(g.holder)}</span>` : ""}</td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(g.given)}</td><td>${fmt(g.used)}</td><td>${fmt(g.back)}</td><td style="white-space:nowrap;font-weight:800;${g.rem < 0? "color:#c0392b" : ""}">${fmt(g.rem)} ${esc(item.unit || "")}</td><td style="white-space:nowrap">${g.rem > 0? `<button class="btn sm" onclick="stockReturn('${g.sid}','${g.tid}','${(g.holder || "").replace(/'/g, "")}')">↩ استرجاع</button> <button class="btn sm blue" onclick="printHandover('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة التسليم</button>` : "—"}</td></tr>`;
+    const tm = byId(DB.teams, g.tid) || {};
+    const waNum = String(tm.whatsapp || "").replace(/\D/g, "").replace(/^0/, "213");
+    const waMsg = encodeURIComponent("سلام، بخصوص عهدة المخزون — " + (item.name || "") + ": المتبقي عندكم " + fmt(g.rem) + " " + (item.unit || "") + ". شكرًا.");
+    return `<tr><td><b>${esc(teamName(g.tid))}</b>${g.holder? `<br><span class="mut">👤 عند: ${esc(g.holder)}</span>` : ""}${waNum? `<br><a class="btn sm" style="background:#25D366;color:#fff;margin-top:4px" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank">💬 واتساب الفرقة</a>` : ""}</td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(g.given)}</td><td>${fmt(g.used)}</td><td>${fmt(g.back)}</td><td style="white-space:nowrap;font-weight:800;${g.rem < 0? "color:#c0392b" : ""}">${fmt(g.rem)} ${esc(item.unit || "")}</td><td style="white-space:nowrap">${g.rem > 0? `<button class="btn sm" onclick="stockReturn('${g.sid}','${g.tid}','${(g.holder || "").replace(/'/g, "")}')">↩ استرجاع</button> <button class="btn sm blue" onclick="printHandover('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة التسليم</button>` : "—"}</td></tr>`;
   }).join("");
   return `<table><tr><th>الفرقة / المستلم</th><th>المادة</th><th>المحوّل لها</th><th>المستهلك في التدخلات</th><th>المسترجع</th><th>المتبقي في العهدة</th><th></th></tr>${rows}</table>`;
 }
@@ -798,6 +805,7 @@ function vStock(){
     <input id="tf_note" placeholder="ملاحظة" style="flex:2">
     <button class="btn blue" onclick="stockTransfer()">🚚 تحويل للفرقة</button>
   </div></div>
+  ${custodyGroups().some(g => g.rem < 0)? `<div class="card" style="border:2px solid #c0392b"><h2>⚠️ عهدة بالناقص</h2><p>${custodyGroups().filter(g => g.rem < 0).map(g => { const it = byId(DB.stock, g.sid) || {}; return `<b>${esc(teamName(g.tid))}</b>${g.holder? " (عند " + esc(g.holder) + ")" : ""} — ${esc(it.name || "")}: <b style="color:#c0392b">${fmt(g.rem)} ${esc(it.unit || "")}</b> (استهلكت أكثر مما استلمت)`; }).join(" · ")}</p></div>` : ""}
   <div class="card"><h2>🧰 عهدة الفرق — المخزون المتبقي عند كل فرقة</h2>
   ${custodyRows() || '<div class="empty">لا توجد تحويلات بعد — حوّل أول مادة لفرقة من النموذج اللي فوق.</div>'}</div>
   <div class="card"><h2>🧾 حركات المخزون (آخر 30)</h2>
@@ -844,6 +852,7 @@ function custodyGroups(){
   DB.stock_moves.filter(m => m.type === "out").forEach(m => {
     let left = +m.qty || 0; const gs = byPair.get(m.stock_id + "|" + m.team_id) || [];
     for(const g of gs){ if(left <= 0) break; const avail = g.given - g.back - g.used; const take = Math.min(avail, left); if(take > 0){ g.used += take; left -= take; } }
+    if(left > 0 && gs.length) gs[gs.length - 1].used += left;
   });
   const out = [...map.values()];
   out.forEach(g => { g.rem = Math.round((g.given - g.back - g.used) * 1000) / 1000; });
