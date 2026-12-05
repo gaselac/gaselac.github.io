@@ -81,6 +81,7 @@ textarea{resize:vertical; min-height:64px}
   </div>
   <div class="spacer"></div>
   <button class="hdr-btn" id="btnInstall" style="display:none">📥 تثبيت على المكتب</button>
+  <button class="hdr-btn" onclick="lockNow()">🚪 تسجيل الخروج</button>
   <button class="hdr-btn" onclick="exportDB()">⬇ تصدير البيانات</button>
   <button class="hdr-btn" onclick="document.getElementById('importFile').click()">⬆ استيراد</button>
   <input type="file" id="importFile" accept=".json" class="hidden" onchange="importDB(event)">
@@ -100,6 +101,16 @@ textarea{resize:vertical; min-height:64px}
 </nav>
 
 <main id="app"></main>
+<div id="lockScreen" style="display:none; position:fixed; inset:0; background:#0a2540; z-index:999; align-items:center; justify-content:center">
+  <div style="background:#fff; border-radius:16px; padding:28px; width:min(92vw,360px); text-align:center">
+    <img src="logo-256.png" style="width:72px; height:72px" alt="GasElac">
+    <h2 style="margin:8px 0 2px">GasElac — ZIAMA GROUP</h2>
+    <p class="mut" id="lockMsg">أدخل رمز الدخول باش تفتح المنصة</p>
+    <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" style="width:100%; padding:12px; font-size:17px; text-align:center; border:1px solid #c9dcf2; border-radius:10px" onkeydown="if(event.key==='Enter') unlockTry()">
+    <button class="btn ok" style="width:100%; margin-top:12px; padding:12px" onclick="unlockTry()">🔓 دخول</button>
+    <p class="mut" id="lockHint" style="margin-top:10px"></p>
+  </div>
+</div>
 
 <script>
 /* ============ GasElac v1 — data (localStorage) ============ */
@@ -350,7 +361,7 @@ function vInterventions(){
   const rows = [...DB.interventions].reverse().map(i=>`
     <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}${i.workcard && (i.workcard.date_start || i.workcard.workers) ? `<br><span class="muted">🗂 بطاقة العملية: ${esc(i.workcard.date_start||"—")} ← ${esc(i.workcard.date_end||"—")} · العمال: ${esc(i.workcard.workers||"—")}</span>` : ""}</td><td>${esc(clientName(i.client_id))}</td><td>${esc(teamName(i.team_id))}</td>
     <td>${esc(i.date_asked||"")}</td><td>${badge(i.status)}</td><td>${fmt(intervTotal(i,"qty_done"))} دج</td>
-    <td style="white-space:nowrap"><button class="btn sm" onclick="OPEN_IV=${i.id}; render()">فتح / تعبئة البطاقة</button> <button class="btn sm alt" onclick="printFiche(${i.id})">🖨 بطاقة التدخل</button></td></tr>`).join("");
+    <td style="white-space:nowrap"><button class="btn sm" onclick="openInterv(${i.id})">📂 فتح الملف</button> <button class="btn sm alt" onclick="printFiche(${i.id})">🖨 بطاقة التدخل</button></td></tr>`).join("");
   let detail = "";
   if(OPEN_IV){ const iv = byId(DB.interventions, OPEN_IV); if(iv) detail = vIntervDetail(iv); }
   return `<div class="card"><h2>فتح تدخل جديد</h2>
@@ -436,7 +447,8 @@ function vIntervDetail(iv){
   if(iv.status==="dispatched") actions += `<button class="btn blue" onclick="setStatus(${iv.id},'in_progress')">بدء الإنجاز</button>`;
   if(iv.status==="in_progress" || iv.status==="returned") actions += `<button class="btn ok" onclick="saveWorkcard(${iv.id})">حفظ بطاقة العملية وإرسالها للمراقب</button>`;
   if(iv.status==="validated" && !iv.invoice_id) actions += `<button class="btn amber" onclick="makeInvoice(${iv.id})">🧾 إنشاء فاتورة مطابقة</button>`;
-  actions += `<button class="btn ghost" onclick="printAttachement(${iv.id})">🖨 طباعة الأتاشمو</button>`;
+  actions += `<button class="btn ghost" onclick="printFiche(${iv.id})">🗂 طباعة بطاقة التدخل</button>`;
+  actions += `<button class="btn ghost" onclick="printAttachement(${iv.id})">📋 طباعة الأتاشمو</button>`;
   if(iv.invoice_id) actions += `<button class="btn ghost" onclick="VIEW='invoices'; render()">عرض الفاتورة</button>`;
   const wc = iv.workcard || {};
   return `<div class="card" id="ivDetail"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
@@ -459,7 +471,7 @@ function vIntervDetail(iv){
       <button class="btn blue" type="button" onclick="addLineFromBordereau(${iv.id})">+ إضافة الشغل</button>
     </div>` : ""}
     ${linesTable(iv, editable)}
-    <div class="card" style="background:#f7fafc"><h2>بطاقة العملية (تُملأ بعد الإنجاز)</h2>
+    <div class="card" style="background:#f7fafc"><h2>🗂 بطاقة التدخل — استمارة التعبئة (منها تتولد الأتاشمو والفاتورة)</h2>
       <div class="row">
         <div><label>تاريخ بداية الأشغال</label><input type="date" id="wc_start" value="${esc(wc.date_start||"")}"></div>
         <div><label>تاريخ نهاية الأشغال</label><input type="date" id="wc_end" value="${esc(wc.date_end||"")}"></div>
@@ -639,6 +651,7 @@ function printInvoice(fid){
   <p>Facture conforme à l'attachement vérifié par le contrôleur le ${esc(iv && iv.controller? iv.controller.date : "")}.</p></div>`);
 }
 
+function openInterv(id){ OPEN_IV = id; render(); setTimeout(()=>{ const el = document.getElementById("ivDetail"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); }, 60); }
 /* ============ Cartes d'intervention (بطاقات التدخل) ============ */
 function vCards(){
   const list = DB.interventions.slice().sort((a,b)=> (b.date_asked||"").localeCompare(a.date_asked||""));
@@ -815,6 +828,21 @@ function importDB(ev){
   r.readAsText(file);
 }
 
+/* ===== قفل الدخول / تسجيل الخروج ===== */
+function lockNow(){ sessionStorage.removeItem("gaselac_unlocked"); location.reload(); }
+function unlockTry(){
+  const v = document.getElementById("lockPin").value.trim();
+  const saved = localStorage.getItem("gaselac_lock") || "";
+  if(!saved){ if(v.length < 4){ document.getElementById("lockMsg").textContent = "اختر رمز دخول من 4 أرقام على الأقل"; return; }
+    localStorage.setItem("gaselac_lock", v); sessionStorage.setItem("gaselac_unlocked","1"); document.getElementById("lockScreen").style.display = "none"; return; }
+  if(v === saved){ sessionStorage.setItem("gaselac_unlocked","1"); document.getElementById("lockScreen").style.display = "none"; }
+  else document.getElementById("lockMsg").textContent = "الرمز غلط — عاود المحاولة";
+}
+(function(){ const saved = localStorage.getItem("gaselac_lock") || "";
+  if(!sessionStorage.getItem("gaselac_unlocked")){ const ls = document.getElementById("lockScreen"); ls.style.display = "flex";
+    if(!saved){ document.getElementById("lockMsg").textContent = "أول مرة: اختر رمز دخول للمنصة (يتحفظ في هذا الجهاز)";
+      document.getElementById("lockHint").textContent = "هذا الرمز يحمي المنصة في هذا الجهاز — اختر واحد تتفكرو."; } }
+})();
 render();
 </script>
 <script>
