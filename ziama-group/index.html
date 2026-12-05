@@ -89,7 +89,8 @@ textarea{resize:vertical; min-height:64px}
 </header>
 
 <nav id="mainNav">
-  <button data-view="dashboard" class="on">🏠 لوحة القيادة</button>
+  <button data-view="home" class="on">🏠 الرئيسية</button>
+  <button data-view="dashboard">📊 لوحة القيادة</button>
   <button data-view="interventions">🛠 التدخلات</button>
   <button data-view="attachements">📋 الأتاشمو</button>
   <button data-view="documents">📁 الوثائق</button>
@@ -100,6 +101,7 @@ textarea{resize:vertical; min-height:64px}
   <button data-view="contracts">📄 مديرية العقود والصفقات العمومية</button>
   <button data-view="clients">🏢 المؤسسات</button>
   <button data-view="teams">👷 الفرق</button>
+  <button data-view="hr">👥 الموارد البشرية</button>
 </nav>
 
 <main id="app"></main>
@@ -253,6 +255,8 @@ function mergeDirections(){
   });
 }
 mergeDirections();
+function mergeEmployees(){ if(!Array.isArray(DB.employees)) DB.employees = []; }
+mergeEmployees();
 function mergeContractTypes(){
   (DB.contracts||[]).forEach(c => { if(!c.type) c.type = /gaz/i.test((c.ref||"") + " " + (c.title||"")) ? "gaz" : "elec"; });
 }
@@ -356,7 +360,7 @@ function moneyWords(n){
   return words(di)+" dinars"+(ce? " et "+words(ce)+" centimes" : "");
 }
 
-let VIEW = "dashboard";
+let VIEW = "home";
 document.getElementById("mainNav").addEventListener("click", e=>{
   const b = e.target.closest("button[data-view]"); if(!b) return;
   VIEW = b.dataset.view; render();
@@ -365,7 +369,10 @@ function render(){
   document.querySelectorAll("#mainNav button").forEach(b=> b.classList.toggle("on", b.dataset.view===VIEW));
   document.getElementById("ctrlCount").textContent = DB.interventions.filter(i=>i.status==="at_controller").length;
   const app = document.getElementById("app");
-  if(VIEW==="dashboard") app.innerHTML = vDashboard();
+  if(VIEW==="home") app.innerHTML = vHome();
+  else if(VIEW==="dashboard") app.innerHTML = vDashboard();
+  else if(VIEW==="hr") app.innerHTML = vHR();
+  else if(VIEW==="invoice_view") app.innerHTML = vInvoiceView();
   else if(VIEW==="interventions") app.innerHTML = vInterventions();
   else if(VIEW==="attachements") app.innerHTML = vAttachements();
   else if(VIEW==="documents") app.innerHTML = vDocuments();
@@ -379,6 +386,32 @@ function render(){
 }
 
 /* ============ Dashboard ============ */
+
+/* ===== Roles home (صفحة الأيقونات) ===== */
+function goView(v){ VIEW = v; render(); }
+function vHome(){
+  const card = (icon, title, sub, view) => `<div class="card" style="text-align:center; cursor:pointer; padding:20px 10px" onclick="goView('${view}')">
+    <div style="font-size:38px">${icon}</div><h2 style="margin:6px 0 2px">${title}</h2><p class="mut" style="margin:0">${sub}</p></div>`;
+  return `<div class="card"><h2>🏢 SPA SU ZIAMA GROUP — اختر المديرية ولا المنصب</h2>
+  <p class="mut">كل أيقونة تفتح فضاء صاحبها: المدير يرى كلش، وكل مديرية تخدم في فضائها.</p></div>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px">
+  ${card("👔","المدير","لوحة القيادة والمؤشرات والتنبيهات","dashboard")}
+  ${card("🛠️","مدير الأشغال","التدخلات وبطاقات العمل","interventions")}
+  ${card("📣","مدير التسويق","الصفحة والروبوتات والمحتوى","marketing")}
+  ${card("🧾","المحاسب","الفواتير والمطابقة","invoices")}
+  ${card("📄","مديرية العقود والصفقات العمومية","العقود وجداول الأسعار والوثائق","contracts")}
+  ${card("📦","المحاسبة والمخزون","المخزون والعهدة والتحويلات","stock")}
+  ${card("👥","الموارد البشرية","ملفات الموظفين والتأمين","hr")}
+  </div>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:12px">
+  ${card("📋","الأتاشمو","إنشاء وطباعة ومطابقة","attachements")}
+  ${card("🔍","المراقب","طابور التحقق من البطاقات","controller")}
+  ${card("🏢","المؤسسات","الزبائن والمديريات والوكالات","clients")}
+  ${card("👷","الفرق","الفرق والأعضاء والعهدة","teams")}
+  ${card("📁","الوثائق","مكتبة وثائق المؤسسة","documents")}
+  </div>`;
+}
+
 function vDashboard(){
   const iv = DB.interventions;
   const invTotal = DB.invoices.reduce((a,x)=>a+(+x.total_ttc||0),0);
@@ -403,6 +436,7 @@ function vDashboard(){
   const waitSign = iv.filter(i=>i.status==="validated" && !i.att_no).length;
   if(waitSign) alerts.push({ icon:"🖊️", txt:`${waitSign} تدخل يستنى إمضاء المراقب على الأتاشمو`, view:"attachements" });
   if(validated) alerts.push({ icon:"📋", txt:`${validated} تدخل واجد للفوترة — القيمة المنتظرة ${fmt(waitCA)} دج TTC`, view:"attachements" });
+  (DB.employees||[]).filter(em => em.insurance_status === "stopped").forEach(em => alerts.push({ icon:"🛡️", txt:`تأمين متوقف: الموظف «${em.name}» — جدّد التأمين`, view:"hr" }));
   const newCount = iv.filter(i=>i.status==="new").length;
   if(newCount) alerts.push({ icon:"🧰", txt:`${newCount} تدخل جديد في التجهيز — ما تبعث حتى لفرقة`, view:"interventions" });
   const alertsHTML = `<div class="card" style="border:2px solid ${alerts.length? "#f5a623" : "#2e9e5b"}; padding:10px 14px"><h2 style="margin:0 0 6px">🔔 الإشعارات والتنبيهات ${alerts.length? `(${alerts.length})` : ""}</h2>
@@ -786,11 +820,118 @@ function makeInvoice(ivid){
     total_ht: ht, tva_rate: 19, total_tva: tva, total_ttc: ht+tva, status:"صادرة" });
   iv.invoice_id = id; iv.status = "invoiced"; deductStock(iv); saveDB(); VIEW="invoices"; render();
 }
+
+/* ===== HR (الموارد البشرية) ===== */
+let OPEN_EMP = null;
+function empPhotoDownscale(file, cb){ if(!file){ cb(""); return; } const img = new Image(); const url = URL.createObjectURL(file);
+  img.onload = () => { const max = 240; const sc = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(img.width*sc)); cv.height = Math.max(1, Math.round(img.height*sc)); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); cb(cv.toDataURL("image/jpeg", 0.8)); };
+  img.onerror = () => cb(""); img.src = url; }
+function readDocFile(file, cb){ if(!file){ cb(null); return; } if(file.size > 600*1024){ cb({ name: file.name, data: "" }); return; }
+  const r = new FileReader(); r.onload = () => cb({ name: file.name, data: r.result }); r.onerror = () => cb({ name: file.name, data: "" }); r.readAsDataURL(file); }
+function addEmployee(e){ e.preventDefault(); const f = new FormData(e.target);
+  const photoFile = (document.getElementById("hr_photo")||{}).files?.[0]; const docFile = (document.getElementById("hr_doc")||{}).files?.[0];
+  empPhotoDownscale(photoFile, photo => readDocFile(docFile, doc => {
+    DB.employees.push({ id: (DB.seq.emp = (DB.seq.emp||500) + 1), name: f.get("name"), poste: f.get("poste")||"", team_id: f.get("team_id")? +f.get("team_id") : null,
+      phone: f.get("phone")||"", whatsapp: f.get("whatsapp")||"", email: f.get("email")||"", nin: f.get("nin")||"",
+      insurance_no: f.get("insurance_no")||"", insurance_status: f.get("insurance_status")||"active", hire_date: f.get("hire_date")||"", photo: photo||"", doc: doc||null, notes: f.get("notes")||"" });
+    saveDB(); render(); })); }
+function saveEmployee(id){ const em = (DB.employees||[]).find(x=>x.id===id); if(!em) return; const g = k => (document.getElementById(k)||{}).value||"";
+  em.name = g("emp_name")||em.name; em.poste = g("emp_poste"); em.phone = g("emp_phone"); em.whatsapp = g("emp_whatsapp"); em.email = g("emp_email");
+  em.nin = g("emp_nin"); em.insurance_no = g("emp_insno"); em.insurance_status = g("emp_insstatus")||"active"; em.hire_date = g("emp_hire"); em.notes = g("emp_notes");
+  em.team_id = g("emp_team")? +g("emp_team") : null; saveDB(); render(); alert("✅ تم حفظ ملف الموظف «" + em.name + "»."); }
+function delEmployee(id){ const em = (DB.employees||[]).find(x=>x.id===id); if(!em) return; if(!confirm("حذف ملف الموظف «" + em.name + "» نهائيًا؟")) return;
+  DB.employees = DB.employees.filter(x=>x.id!==id); OPEN_EMP = null; saveDB(); render(); }
+function insPill(st){ return st === "stopped"? '<span class="pill warn">🔴 التأمين متوقف</span>' : '<span class="pill ok">🟢 التأمين ناشط</span>'; }
+function vHR(){
+  const emps = DB.employees||[];
+  const teamOpts = DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
+  const rows = emps.map(em=>`<tr>
+    <td>${em.photo? `<img src="${em.photo}" style="width:38px; height:38px; border-radius:50%; object-fit:cover">` : "👤"}</td>
+    <td><b>${esc(em.name)}</b><br><span class="mut">${esc(em.poste||"")}</span></td>
+    <td>${esc(em.phone||"—")}</td><td>${esc(em.whatsapp||"—")}</td>
+    <td>${esc(em.insurance_no||"—")}</td><td>${insPill(em.insurance_status)}</td>
+    <td><button class="btn sm blue" onclick="OPEN_EMP=${em.id}; render()">📂 فتح الملف</button></td></tr>`).join("");
+  let detail = "";
+  if(OPEN_EMP){ const em = emps.find(x=>x.id===OPEN_EMP);
+    if(em) detail = `<div class="card" style="border:2px solid #0a2540"><h2>📂 ملف الموظف — ${esc(em.name)}</h2>
+    <div class="row"><div style="text-align:center">${em.photo? `<img src="${em.photo}" style="width:110px; height:110px; border-radius:12px; object-fit:cover">` : '<div style="font-size:60px">👤</div>'}<br>${insPill(em.insurance_status)}</div>
+    <div class="grow"><div class="kv">
+      <div>المنصب: <b>${esc(em.poste||"—")}</b></div><div>الفرقة: <b>${esc(teamName(em.team_id)||"—")}</b></div>
+      <div>الهاتف: <b>${esc(em.phone||"—")}</b></div><div>واتساب: <b>${esc(em.whatsapp||"—")}</b></div>
+      <div>الإيميل: <b>${esc(em.email||"—")}</b></div><div>رقم التعريف الوطني: <b>${esc(em.nin||"—")}</b></div>
+      <div>رقم التأمين: <b>${esc(em.insurance_no||"—")}</b></div><div>تاريخ التوظيف: <b>${esc(em.hire_date||"—")}</b></div>
+      <div>الملف المحمّل: ${em.doc? (em.doc.data? `<a href="${em.doc.data}" download="${esc(em.doc.name||"document")}">📎 ${esc(em.doc.name||"ملف")}</a>` : `📎 ${esc(em.doc.name||"ملف")} (الاسم فقط — الملف كبير)`) : "—"}</div>
+      <div>ملاحظات: <b>${esc(em.notes||"—")}</b></div>
+    </div></div></div>
+    <h3 style="margin:12px 0 6px">✏ تعديل المعلومات</h3>
+    <div class="row">
+      <div><label>الاسم الكامل</label><input id="emp_name" value="${esc(em.name)}"></div>
+      <div><label>المنصب</label><input id="emp_poste" value="${esc(em.poste||"")}"></div>
+      <div><label>الفرقة</label><select id="emp_team"><option value="">— بلا فرقة —</option>${DB.teams.map(t=>`<option value="${t.id}" ${t.id===em.team_id? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
+      <div><label>رقم الهاتف</label><input id="emp_phone" value="${esc(em.phone||"")}"></div>
+      <div><label>رقم الواتساب</label><input id="emp_whatsapp" value="${esc(em.whatsapp||"")}"></div>
+      <div><label>الإيميل</label><input id="emp_email" value="${esc(em.email||"")}"></div>
+      <div><label>رقم التعريف الوطني (NIN)</label><input id="emp_nin" value="${esc(em.nin||"")}"></div>
+      <div><label>رقم التأمين</label><input id="emp_insno" value="${esc(em.insurance_no||"")}"></div>
+      <div><label>حالة التأمين</label><select id="emp_insstatus"><option value="active" ${em.insurance_status!=="stopped"? "selected" : ""}>🟢 ناشط</option><option value="stopped" ${em.insurance_status==="stopped"? "selected" : ""}>🔴 متوقف</option></select></div>
+      <div><label>تاريخ التوظيف</label><input id="emp_hire" type="date" value="${esc(em.hire_date||"")}"></div>
+      <div class="grow"><label>ملاحظات</label><input id="emp_notes" value="${esc(em.notes||"")}"></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn ok" onclick="saveEmployee(${em.id})">💾 حفظ التعديلات</button>
+    <button class="btn ghost" onclick="OPEN_EMP=null; render()">إغلاق الملف</button>
+    <button class="btn danger" onclick="delEmployee(${em.id})">🗑 حذف الموظف</button></div></div>`; }
+  return `<div class="card"><h2>👥 الموارد البشرية — إضافة موظف</h2>
+  <form onsubmit="addEmployee(event)"><div class="row">
+    <div><label>الاسم الكامل *</label><input name="name" required></div>
+    <div><label>المنصب</label><input name="poste" placeholder="تقني، سائق، مسؤول أشغال..."></div>
+    <div><label>الفرقة</label><select name="team_id"><option value="">— بلا فرقة —</option>${teamOpts}</select></div>
+    <div><label>رقم الهاتف</label><input name="phone"></div>
+    <div><label>رقم الواتساب</label><input name="whatsapp"></div>
+    <div><label>الإيميل</label><input name="email" type="email"></div>
+    <div><label>رقم التعريف الوطني (NIN)</label><input name="nin"></div>
+    <div><label>رقم التأمين</label><input name="insurance_no"></div>
+    <div><label>حالة التأمين</label><select name="insurance_status"><option value="active">🟢 ناشط</option><option value="stopped">🔴 متوقف</option></select></div>
+    <div><label>تاريخ التوظيف</label><input name="hire_date" type="date"></div>
+    <div><label>📷 صورة الموظف</label><input id="hr_photo" type="file" accept="image/*"></div>
+    <div><label>📎 تحميل ملف (عقد، شهادة...)</label><input id="hr_doc" type="file"></div>
+    <div class="grow"><label>ملاحظات</label><input name="notes"></div>
+  </div><button class="btn ok" style="margin-top:8px">+ إضافة الموظف</button></form></div>
+  ${detail}
+  <div class="card"><h2>📋 جدول الموظفين (${emps.length})</h2>
+  ${emps.length? `<table><tr><th></th><th>الموظف</th><th>الهاتف</th><th>واتساب</th><th>رقم التأمين</th><th>حالة التأمين</th><th></th></tr>${rows}</table>` : '<div class="empty">لا موظفين مسجلين بعد — زيد أول موظف من الاستمارة فوق.</div>'}</div>`;
+}
+
+/* ===== Invoice screen view (عرض الفاتورة) ===== */
+let OPEN_INV = null;
+function openInvoice(id){ OPEN_INV = id; VIEW = "invoice_view"; render(); }
+function vInvoiceView(){
+  const f = byId(DB.invoices, OPEN_INV); if(!f) return `<div class="card"><div class="empty">الفاتورة غير موجودة.</div></div>`;
+  const iv = byId(DB.interventions, f.intervention_id); const c = iv? byId(DB.contracts, iv.contract_id) : null;
+  const secTable = (section, label)=>{
+    const ls = (f.lines||[]).filter(l=>(l.section||"MEO")===section); if(!ls.length) return "";
+    const rows = ls.map(l=>`<tr><td>${esc(l.code||"")}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmtQ(l.qty)}</td><td>${fmt(l.price*l.qty)}</td></tr>`).join("");
+    return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? (f.meo_ht||0) : (f.four_markup||0))}</b></td></tr></table>`; };
+  return `<div class="card"><h2>🧾 فاتورة ${esc(f.number)} ${iv? badgeFor(iv) : ""}</h2>
+  <div class="kv">
+    <div>التاريخ: <b>${esc(f.date)}</b></div><div>المؤسسة: <b>${esc(clientName(f.client_id))}</b></div>
+    <div>التدخل: <b>${esc(iv? iv.ref : "—")} — ${esc(iv? iv.title : "")}</b></div><div>العقد: <b>${esc(c? c.ref : "—")}</b></div>
+    <div>رقم الأتاشمو: <b>${esc(iv? (iv.att_no||"—") : "—")}</b></div><div>التذكرة: <b>${esc(iv? (iv.ticket||"—") : "—")}</b></div>
+  </div>
+  ${secTable("MEO","A- Mise en œuvre")}
+  ${secTable("FOUR","B- Fourniture")}
+  <p style="margin-top:10px">المجموع HT: <b>${fmt(f.total_ht)} دج</b> · TVA 19%: <b>${fmt(f.total_tva)} دج</b> · <span class="tot">TTC: ${fmt(f.total_ttc)} دج</span></p>
+  <p>Arrêtée la présente facture à la somme de: <b>${esc(moneyWords(f.total_ttc))}</b></p>
+  <div class="row"><button class="btn blue" onclick="printInvoice(${f.id})">🖨 طباعة الفاتورة</button>
+  ${iv? `<button class="btn" onclick="printAttachement(${iv.id})">📋 الأتاشمو الممضية</button><button class="btn" onclick="printFiche(${iv.id})">🗂 بطاقة التدخل</button>` : ""}
+  <button class="btn ghost" onclick="VIEW='invoices'; render()">→ رجوع للفواتير</button></div></div>`;
+}
+
 function vInvoices(){
   const rows = [...DB.invoices].reverse().map(f=>{ const iv=byId(DB.interventions, f.intervention_id);
     return `<tr><td><b>${esc(f.number)}</b></td><td>${esc(f.date)}</td><td>${esc(clientName(f.client_id))}</td>
     <td>${esc(iv? iv.ref : "")}</td><td>${fmt(f.total_ht)}</td><td>${fmt(f.total_tva)}</td><td><b>${fmt(f.total_ttc)}</b></td>
-    <td><button class="btn sm" onclick="printInvoice(${f.id})">🖨 طباعة</button></td></tr>`;}).join("");
+    <td style="white-space:nowrap"><button class="btn sm alt" onclick="openInvoice(${f.id})">👁 عرض</button> <button class="btn sm" onclick="printInvoice(${f.id})">🖨 طباعة</button></td></tr>`;}).join("");
   return `<div class="card"><h2>الفواتير المطابقة (${DB.invoices.length})</h2>
   ${DB.invoices.length? `<table><tr><th>الرقم</th><th>التاريخ</th><th>المؤسسة</th><th>التدخل</th><th>HT</th><th>TVA 19%</th><th>TTC (دج)</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فواتير بعد — تُنشأ من تدخل «متحقق منه».</div>`}</div>`;
 }
