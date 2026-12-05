@@ -403,12 +403,15 @@ function render(){
   else if(VIEW==="teams") app.innerHTML = vTeams();
   else if(VIEW==="field") app.innerHTML = vField();
   else if(VIEW==="admin") app.innerHTML = vAdmin();
+  if(VIEW !== "home") app.innerHTML = `<div style="margin-bottom:10px"><button class="btn alt" onclick="goBack()">↩ رجوع${HIST_STACK.length? " — للصفحة اللي كنت فيها" : " — للرئيسية"}</button></div>` + app.innerHTML;
 }
 
 /* ============ Dashboard ============ */
 
 /* ===== Roles home (صفحة الأيقونات) ===== */
-function goView(v){ VIEW = v; render(); }
+let HIST_STACK = [];
+function goView(v){ if(VIEW && VIEW !== v) HIST_STACK.push(VIEW); VIEW = v; render(); }
+function goBack(){ const prev = HIST_STACK.pop(); VIEW = prev || "home"; render(); }
 function vHome(){
   const card = (icon, title, sub, view) => `<div class="card" style="text-align:center; cursor:pointer; padding:20px 10px" onclick="goView('${view}')">
     <div style="font-size:38px">${icon}</div><h2 style="margin:6px 0 2px">${title}</h2><p class="mut" style="margin:0">${sub}</p></div>`;
@@ -1378,8 +1381,12 @@ function vStock(){
   <div class="flex">
     <select id="tf_item" style="flex:2">${DB.stock.map(s => `<option value="${s.id}">${esc(s.name)}${s.brand? " — " + esc(s.brand) : ""} (متوفر: ${fmt(s.qty)})</option>`).join("")}</select>
     <select id="tf_team" style="flex:2">${DB.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
-    <input id="tf_holder" list="holdersList" placeholder="اسم المستلم — اختر من القائمة ولا اكتب اسم جديد" style="flex:2">
-    <datalist id="holdersList">${[...new Set([...(DB.employees||[]).map(e=>e.name), ...DB.teams.map(t=>t.leader).filter(Boolean), ...(DB.stock_moves||[]).map(m=>m.holder).filter(Boolean)])].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+    <select id="tf_holder_sel" style="flex:2" onchange="document.getElementById('tf_holder').style.display = this.value==='__new'? 'block' : 'none'">
+      <option value="">— اسم المستلم: اختر من القائمة —</option>
+      ${[...new Set([...(DB.employees||[]).map(e=>e.name), ...DB.teams.map(t=>t.leader).filter(Boolean), ...(DB.stock_moves||[]).map(m=>m.holder).filter(Boolean)])].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("")}
+      <option value="__new">✍️ اسم جديد — نكتبه بيدي…</option>
+    </select>
+    <input id="tf_holder" placeholder="اكتب اسم المستلم الجديد" style="flex:2; display:none">
     <input id="tf_qty" type="number" step="any" placeholder="الكمية" style="flex:1">
     <input id="tf_note" placeholder="ملاحظة" style="flex:2">
     <button class="btn blue" onclick="stockTransfer()">🚚 تحويل للفرقة</button>
@@ -1455,7 +1462,8 @@ function stockTransfer(){
   const teamId = document.getElementById("tf_team").value;
   const q = +document.getElementById("tf_qty").value || 0;
   const note = document.getElementById("tf_note").value.trim();
-  const holder = (document.getElementById("tf_holder").value || "").trim();
+  const hsel = document.getElementById("tf_holder_sel");
+  const holder = hsel && hsel.value === "__new" ? (document.getElementById("tf_holder").value || "").trim() : (hsel ? hsel.value : (document.getElementById("tf_holder").value || "").trim());
   if(!item || !teamId || q <= 0){ alert("اختر المادة والفرقة وكمية صحيحة."); return; }
   if(q > (+item.qty || 0)){ alert("الكمية المطلوبة أكبر من مخزون المخزن المركزي (" + fmt(item.qty) + ")."); return; }
   item.qty = Math.round(((+item.qty || 0) - q) * 1000) / 1000;
