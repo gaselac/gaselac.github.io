@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a2540">
+<link rel="apple-touch-icon" href="logo-192.png">
+<title>ZIAMA GAZ — منصة تدخلات الغاز</title>
+<link rel="icon" href="logo-256.png">
+<style>
+:root{
+  --navy:#0a2540; --navy2:#0d2f52; --blue:#1b6ac9; --flame:#2f8fe8;
+  --amber:#f5a623; --amber2:#ffb93e; --bg:#eef2f7; --card:#ffffff;
+  --ink:#16283c; --muted:#6b7d90; --line:#dbe3ec; --ok:#1e9e62; --warn:#e07b1f; --bad:#d64545;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+body{font-family:"Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink); min-height:100vh}
+a{color:var(--blue)}
+header{background:linear-gradient(135deg, var(--navy) 0%, var(--navy2) 60%, #11406e 100%); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:50; box-shadow:0 2px 10px rgba(10,37,64,.35)}
+header img{width:52px; height:52px; border-radius:12px; background:#fff; padding:2px}
+header .brand h1{font-size:24px; letter-spacing:.5px}
+header .brand h1 span{color:var(--amber)}
+header .brand p{font-size:12.5px; color:#bcd2ea; margin-top:2px}
+header .spacer{flex:1}
+header .hdr-btn{background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.25); padding:8px 12px; border-radius:9px; cursor:pointer; font-size:13px}
+header .hdr-btn:hover{background:rgba(255,255,255,.22)}
+nav{display:flex; gap:6px; flex-wrap:wrap; padding:12px 20px 0}
+nav button{border:1px solid var(--line); background:#fff; color:var(--ink); padding:9px 16px; border-radius:999px; cursor:pointer; font-size:14px; font-weight:600}
+nav button.on{background:var(--navy); color:#fff; border-color:var(--navy)}
+nav button .cnt{background:var(--amber); color:#231a00; border-radius:999px; padding:0 7px; font-size:12px; margin-inline-start:5px}
+main{padding:16px 20px 40px; max-width:1240px; margin:0 auto}
+.grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px}
+.stat{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px}
+.stat .n{font-size:30px; font-weight:800; color:var(--navy)}
+.stat .l{color:var(--muted); font-size:13px; margin-top:3px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-top:14px}
+.card h2{font-size:17px; color:var(--navy); margin-bottom:12px}
+table{width:100%; border-collapse:collapse; font-size:14px}
+th,td{border-bottom:1px solid var(--line); padding:9px 8px; text-align:right; vertical-align:top}
+th{color:var(--muted); font-weight:700; font-size:12.5px; background:#f7fafc}
+tr:hover td{background:#fbfdff}
+.btn{background:var(--navy); color:#fff; border:none; padding:9px 16px; border-radius:9px; cursor:pointer; font-size:14px; font-weight:600}
+.btn:hover{background:var(--navy2)}
+.btn.amber{background:var(--amber); color:#231a00}
+.btn.blue{background:var(--blue)}
+.btn.ghost{background:#fff; color:var(--navy); border:1px solid var(--line)}
+.btn.sm{padding:5px 10px; font-size:12.5px; border-radius:7px}
+.btn.ok{background:var(--ok)} .btn.bad{background:var(--bad)} .btn.warn{background:var(--warn)}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.badge{display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:700}
+.b-new{background:#e3ecf7; color:var(--navy)} .b-dispatched{background:#fdf0d5; color:#8a5a00}
+.b-progress{background:#e0f0fd; color:#0b5cad} .b-done{background:#e2f4ea; color:#14663f}
+.b-controller{background:#f3e8fd; color:#5b21b6} .b-validated{background:#d9f2e4; color:#0d5c34}
+.b-invoiced{background:#0a2540; color:#fff} .b-returned{background:#fde3e3; color:#8f1d1d}
+form .row{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:12px}
+label{font-size:13px; color:var(--muted); display:block; margin-bottom:5px; font-weight:600}
+input,select,textarea{width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px; font-size:14px; font-family:inherit; background:#fff; color:var(--ink)}
+textarea{resize:vertical; min-height:64px}
+.mut{color:var(--muted); font-size:13px}
+.flex{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.mt{margin-top:12px} .mb{margin-bottom:12px}
+.hidden{display:none !important}
+.kv{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px 22px; font-size:14px}
+.kv b{color:var(--navy)}
+.empty{padding:26px; text-align:center; color:var(--muted)}
+@media print{ header,nav,.noprint{display:none !important} body{background:#fff} main{padding:0} .card{border:none} }
+.doc{background:#fff; padding:10px 4px}
+.doc .doc-head{display:flex; align-items:center; gap:14px; border-bottom:3px solid var(--amber); padding-bottom:10px; margin-bottom:14px}
+.doc .doc-head img{width:64px; height:64px}
+.doc h1{font-size:21px; color:var(--navy)}
+.doc .tot{font-size:16px; font-weight:800; color:var(--navy)}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-256.png" alt="GasElac">
+  <div class="brand">
+    <h1>ZIAMA <span>GAZ</span></h1>
+    <p>منصة تسيير تدخلات الغاز — صيانة وتركيب وديباناج</p>
+  </div>
+  <div class="spacer"></div>
+  <button class="hdr-btn" id="btnInstall" style="display:none">📥 تثبيت على المكتب</button>
+  <button class="hdr-btn" onclick="lockNow()">🚪 تسجيل الخروج</button>
+  <button class="hdr-btn" onclick="exportDB()">⬇ تصدير البيانات</button>
+  <button class="hdr-btn" onclick="document.getElementById('importFile').click()">⬆ استيراد</button>
+  <input type="file" id="importFile" accept=".json" class="hidden" onchange="importDB(event)">
+</header>
+
+<nav id="mainNav">
+  <button data-view="dashboard" class="on">🏠 لوحة القيادة</button>
+  <button data-view="interventions">🛠 التدخلات</button>
+  <button data-view="attachements">📋 الأتاشمو</button>
+  <button data-view="documents">📁 الوثائق</button>
+  <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
+  <button data-view="invoices">🧾 الفواتير</button>
+  <button data-view="contracts">📄 العقود</button>
+  <button data-view="clients">🏢 المؤسسات</button>
+  <button data-view="teams">👷 الفرق</button>
+</nav>
+
+<main id="app"></main>
+<div id="lockScreen" style="display:none; position:fixed; inset:0; background:#0a2540; z-index:999; align-items:center; justify-content:center">
+  <div style="background:#fff; border-radius:16px; padding:28px; width:min(92vw,360px); text-align:center">
+    <img src="logo-256.png" style="width:72px; height:72px" alt="GasElac">
+    <h2 style="margin:8px 0 2px">ZIAMA GAZ</h2>
+    <p class="mut" id="lockMsg">أدخل رمز الدخول باش تفتح المنصة</p>
+    <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" style="width:100%; padding:12px; font-size:17px; text-align:center; border:1px solid #c9dcf2; border-radius:10px" onkeydown="if(event.key==='Enter') unlockTry()">
+    <button class="btn ok" style="width:100%; margin-top:12px; padding:12px" onclick="unlockTry()">🔓 دخول</button>
+    <p class="mut" id="lockHint" style="margin-top:10px"></p>
+  </div>
+</div>
+
+<script>
+/* ============ GasElac v1 — data (localStorage) ============ */
+const DB_KEY = "ziamagaz_db_v1";
+let DB = loadDB();
+const HOSTED_DOCS = [];
+if(!DB.documents) DB.documents = HOSTED_DOCS.slice();
+else HOSTED_DOCS.forEach(h => { if(!DB.documents.some(d => d.url === h.url)) DB.documents.push(h); });
+{ const cl1 = DB.clients.find(c => c.id === 1); if(cl1 && !cl1.region){ cl1.region = "Région d'Alger"; cl1.agency = "Agence commerciale Baraki"; } }
+{ const ec = DB.contracts.find(c => c.ref === "60/elec/2026"); if(ec && (!ec.lines || ec.lines.length < 100)) ec.lines = [{"code": "2022.41.1", "designation": "Remplacement chaînes isolateurs cassés ou fêlés à 2 élem.CTV 175", "unit": "Un", "price": 860.69}, {"code": "2022.41.2", "designation": "Remplacement chaînes isolateurs cassé ou filés à 3 élem.CTV 175", "unit": "Un", "price": 1031.08}, {"code": "2022.41.3", "designation": "Remplacement chaînes isolateurs cassé ou filés à 4 élem.CTV 175", "unit": "Un", "price": 1170.89}, {"code": "2022.51.1", "designation": "Remplacement chaînes isolateurs cassés ou fêlés à 2 élem.CTV 254", "unit": "Un", "price": 1240.8}, {"code": "2022.51.2", "designation": "Remplacement chaînes isolateurs cassé ou filés à 3 élem.CTV.254", "unit": "Un", "price": 1647.11}, {"code": "2022.51.3", "designation": "Remplacement chaînes isolateurs cassé ou filés à 4 élem.CTV.254", "unit": "Un", "price": 1874.3}, {"code": "2021.1", "designation": "Remplacement élément de chaines CTV 175", "unit": "Un", "price": 301.46}, {"code": "2021.1", "designation": "Remplacement élément de chaines CTV 254", "unit": "Un", "price": 301.46}, {"code": "", "designation": "Remplacement HT 36 ou HT 38", "unit": "Un", "price": 1031.08}, {"code": "2031.22", "designation": "Déroulage, réglage et tirage des conducteurs section supérieure à 54,6mm2", "unit": "Km", "price": 47373.07}, {"code": "2031.21", "designation": "Déroulage, réglage et tirage des conducteurs section inférieure à 54,6mm2", "unit": "Km", "price": 32300.02}, {"code": "2141.3", "designation": "Dépose Conducteur", "unit": "Kml", "price": 19380.88}, {"code": "", "designation": "Reprise manchonnage", "unit": "Un", "price": 349.52}, {"code": "2044.82", "designation": "Élagage des arbres avec enlèvement", "unit": "m²", "price": 1293.22}, {"code": "2044.81", "designation": "Élagage des arbres avec enlèvement", "unit": "ml", "price": 1638.38}, {"code": "", "designation": "Remplacement cosse bimétal", "unit": "Un", "price": 218.45}, {"code": "2142.12", "designation": "Dégagement conducteur en alignement", "unit": "Un", "price": 786.42}, {"code": "2142.21", "designation": "Dégagement conducteur en arrêt", "unit": "Un", "price": 1092.25}, {"code": "2115", "designation": "Redressement support béton", "unit": "Un", "price": 28883.46}, {"code": "2115", "designation": "Redressement support BS", "unit": "Un", "price": 28883.46}, {"code": "2115", "designation": "Redressement support bois", "unit": "Un", "price": 28883.46}, {"code": "2112.1", "designation": "Dépose de support béton Effort avec enlèvement", "unit": "Un", "price": 9148.69}, {"code": "2112.1", "designation": "Dépose de support béton alignement avec enlèvement", "unit": "Un", "price": 9148.69}, {"code": "2113.2", "designation": "Dépose de support BS effort Non Réutilisable", "unit": "Un", "price": 9624.91}, {"code": "2113.2", "designation": "Dépose de support BS effort Réutilisable", "unit": "Un", "price": 9624.91}, {"code": "2113.2", "designation": "Dépose de support BS Alignement Non Réutilisable", "unit": "Un", "price": 9624.91}, {"code": "2113.2", "designation": "Dépose de support BS Alignement Réutilisable", "unit": "Un", "price": 9624.91}, {"code": "2113.1", "designation": "Dépose de support tubulaire", "unit": "Un", "price": 9109.37}, {"code": "2114", "designation": "Démolition des massifs de fondation", "unit": "m3", "price": 13255.55}, {"code": "2022.22", "designation": "Remplacement armement 170 NV galvanisé", "unit": "Kg", "price": 65.54}, {"code": "2022.22", "designation": "Remplacement armement 200 NV galvanisé", "unit": "Kg", "price": 65.54}, {"code": "2022.22", "designation": "Remplacement armement 170 Nah galvanisé", "unit": "Kg", "price": 65.54}, {"code": "2022.22", "designation": "Remplacement armement 200 Nah galvanisé", "unit": "Kg", "price": 65.54}, {"code": "", "designation": "Remplacement de mâchoires ondulée alu 34,4 et 93,3 mm2", "unit": "Un", "price": 218.45}, {"code": "2124", "designation": "Dépose Armement (Tous Type Armement)", "unit": "Ens", "price": 3219.95}, {"code": "2022.22", "designation": "Pose armement NV (Tous Type)", "unit": "Kg", "price": 65.54}, {"code": "2022.22", "designation": "Pose Armement NHS (Tous Type)", "unit": "Kg", "price": 65.54}, {"code": "", "designation": "Pose Armement NHD", "unit": "Kg", "price": 65.54}, {"code": "", "designation": "Pose Armement NHD Portique", "unit": "Kg", "price": 65.54}, {"code": "", "designation": "Remplacement potence de dérivation galvanisé pour les ponts (10 kgs)", "unit": "Kg", "price": 122.33}, {"code": "2013.51", "designation": "Pose potence de dérivation galvanisé pour les ponts", "unit": "Kg", "price": 122.33}, {"code": "2013.51", "designation": "Remplacement nappe horizontal de dérivation galvanisé", "unit": "Kg", "price": 122.33}, {"code": "", "designation": "Pose nappe horizontale dérivation galvanisée", "unit": "Kg", "price": 122.33}, {"code": "", "designation": "Reprise d'un pont", "unit": "Un", "price": 436.9}, {"code": "", "designation": "Remplacement d'un pont amovible en 34,4", "unit": "Un", "price": 436.9}, {"code": "", "designation": "Remplacement d'un pont amovible en 93,3", "unit": "Un", "price": 436.9}, {"code": "", "designation": "Remplacement pinces d'ancrage", "unit": "Un", "price": 375.73}, {"code": "", "designation": "Remplacement pince d'alignement", "unit": "Un", "price": 301.46}, {"code": "2132", "designation": "Dépose d'un IACM", "unit": "Un", "price": 16383.75}, {"code": "", "designation": "Dépose d'un IAT , IAT CT ,IACT", "unit": "Un", "price": 70216.08}, {"code": "2041.2", "designation": "Pose d'un IACM", "unit": "Un", "price": 25335.83}, {"code": "", "designation": "Pose d'un IAT, IAT CT sans fourniture", "unit": "Un", "price": 108582.15}, {"code": "", "designation": "Remplacement de la commande", "unit": "Un", "price": 36194.06}, {"code": "2044.62", "designation": "Réfection de la terre des masses de IACM", "unit": "Un", "price": 1808.77}, {"code": "2044.61.1", "designation": "Réfection de terre des masses avec fourniture de câble saharex ( S > 25mm²)", "unit": "Ens", "price": 1743.23}, {"code": "", "designation": "Remplacement de la chaîne d'éclateurs 175 sur IAT et IATCT", "unit": "Un", "price": 1170.89}, {"code": "", "designation": "Remplacement de la chaîne d'éclateurs 254 sur IAT et IATCT", "unit": "Un", "price": 1874.3}, {"code": "", "designation": "Remplacement cosse bimétal à sertir", "unit": "Un", "price": 218.45}, {"code": "2043.414", "designation": "Pose et réglage éclateurs", "unit": "Ens", "price": 1791.29}, {"code": "2042.12", "designation": "Remplacement chaise de poste ACC galvanisée", "unit": "Un", "price": 131.07}, {"code": "2022.62", "designation": "Remplacement de la chaîne d'éclateurs du poste ACC- CTV 175", "unit": "Ens", "price": 869.43}, {"code": "", "designation": "Remplacement de la chaîne d'éclateurs du poste ACC - CTV254", "unit": "Ens", "price": 869.43}, {"code": "2042.22.1", "designation": "Remplacement du disjoncteur BT100 KVA sur poteau avec déclencheur 165 A (1départ) et avec liaison", "unit": "Un", "price": 21814.42}, {"code": "2042.22.2", "designation": "Remplacement du disjoncteur BT 160KVA sur poteau avec déclencheur 265 A (2départs) et avec liaisons", "unit": "Un", "price": 32020.4}, {"code": "", "designation": "Remplacement du déclencheur disjoncteur BT de 100 Kva / B2", "unit": "Un", "price": 8738.0}, {"code": "", "designation": "Remplacement du déclencheur disjoncteur BT de 160 Kva / B2", "unit": "Un", "price": 8738.0}, {"code": "2044.2", "designation": "Installation coupe circuit HPC (porte fusible) jeu de trois", "unit": "Ens", "price": 8869.07}, {"code": "", "designation": "dépose porte fusible", "unit": "Un", "price": 16383.75}, {"code": "2043.309", "designation": "Remplacement liaison transformateur disjoncteur 4x50 Cu avec tous les accessoires", "unit": "ML", "price": 349.52}, {"code": "2043.309", "designation": "Remplacement liaison transformateur disjoncteur 3x70+1x50 Cu avec tous les accessoires", "unit": "ML", "price": 349.52}, {"code": "2043.309", "designation": "Remplacement liaison transformateur disjoncteur 3x95+1x50 Cu mm² avec tous les accessoires", "unit": "ML", "price": 349.52}, {"code": "2043.309", "designation": "Remplacement liaison transformateur disjoncteur Torsadé 3x70+1x54 avec tous les accessoires", "unit": "ML", "price": 349.52}, {"code": "2043.309", "designation": "Remplacement liaison transformateur disjoncteur Torsadé 3x150+1x70 avec tous les accessoires", "unit": "ML", "price": 349.52}, {"code": "2134", "designation": "dépose d'un transformateur", "unit": "Un", "price": 12172.03}, {"code": "2042.21", "designation": "Pose d'un transformateur avec raccordement (BT& MT)", "unit": "Un", "price": 12172.03}, {"code": "", "designation": "Remplacement ou pose raccord bi-métaux type 34.4", "unit": "Un", "price": 218.45}, {"code": "", "designation": "Remplacement ou pose raccord bi-métaux type 93.3", "unit": "Un", "price": 218.45}, {"code": "2031.11", "designation": "Tirage et Réglage des conducteurs Rx Classique inférieure à 29 mm²", "unit": "Km", "price": 22207.63}, {"code": "2031.12", "designation": "Tirage et Réglage des conducteurs Rx Classique supérieure à 29 mm²", "unit": "Km", "price": 29958.23}, {"code": "3011.3", "designation": "Tirage et Réglage des conducteurs Rx Torsadé supérieure à 35 mm²", "unit": "Km", "price": 44865.26}, {"code": "3011.2", "designation": "Tirage et Réglage des conducteurs Rx Torsadé inférieure à 35 mm²", "unit": "Km", "price": 43624.47}, {"code": "2141.1", "designation": "Dépose des conducteurs Rx Classique", "unit": "Km", "price": 13321.08}, {"code": "2141.3", "designation": "Dépose des conducteurs Rx Torsadé", "unit": "Km", "price": 19380.88}, {"code": "", "designation": "Reprise manchonnage (Rx classique ou torsadé) par phase > 35 mm2", "unit": "Un", "price": 196.61}, {"code": "", "designation": "Reprise manchonnage (Rx classique ou torsadé) par phase < 35 mm2", "unit": "Un", "price": 152.92}, {"code": "2021.1", "designation": "Remplacement pince torsadé", "unit": "Ens", "price": 301.46}, {"code": "", "designation": "Reprise Pont BT (Réseau Classique)", "unit": "Un", "price": 305.83}, {"code": "", "designation": "Pose réseau BT torsadé sur façade de 3x35mm2 max 500ml avec berceaux", "unit": "Km", "price": 85042.59}, {"code": "", "designation": "Pose réseau BT torsadé sur façade de 3x70mm2 max 500ml avec berceaux", "unit": "Km", "price": 91465.02}, {"code": "", "designation": "Pose réseau BT torsadé sur façade de 3x150mm2 max 500ml avec berceaux", "unit": "Km", "price": 91465.02}, {"code": "", "designation": "Remplacement connecteur de Réseau Alu/Cu", "unit": "Un", "price": 196.61}, {"code": "", "designation": "Remplacement cosse bimétal à brides", "unit": "Un", "price": 218.45}, {"code": "", "designation": "Remplacement connecteur de réseau 150mm² (réseau torsadé)", "unit": "Un", "price": 196.61}, {"code": "", "designation": "Remplacement connecteur de réseau 70mm² (réseau torsadé)", "unit": "Un", "price": 196.61}, {"code": "", "designation": "Remplacement accessoire cuivre : poulie A21", "unit": "Un", "price": 283.99}, {"code": "", "designation": "Remplacement accessoire cuivre : poulie A22", "unit": "Un", "price": 283.99}, {"code": "", "designation": "Remplacement accessoire cuivre : DC3", "unit": "Un", "price": 283.99}, {"code": "2142.21", "designation": "Dégagement conducteur en arrêt", "unit": "Un", "price": 873.8}, {"code": "2142.11", "designation": "Dégagement conducteur en alignement", "unit": "Un", "price": 629.14}, {"code": "", "designation": "Pose berceau", "unit": "Un", "price": 249.03}, {"code": "3012", "designation": "Remplacement ensemble d'alignement", "unit": "Un", "price": 305.83}, {"code": "3041.1", "designation": "Remplacement pince d'ancrage", "unit": "Un", "price": 74.27}, {"code": "", "designation": "Redressement support bois simple", "unit": "Un", "price": 14441.73}, {"code": "", "designation": "Redressement support bois jumelé", "unit": "Un", "price": 14441.73}, {"code": "2115", "designation": "Redressement support béton alignement", "unit": "Un", "price": 28883.46}, {"code": "2115", "designation": "Redressement support béton effort", "unit": "Un", "price": 28883.46}, {"code": "2115", "designation": "Redressement support BS alignement", "unit": "Un", "price": 28883.46}, {"code": "2115", "designation": "Redressement support BS effort (BS 77 et plus)", "unit": "Un", "price": 28883.46}, {"code": "2115", "designation": "Redressement support Tubulaire", "unit": "Un", "price": 28883.46}, {"code": "2111.11", "designation": "Dépose de support bois simple avec enlèvement", "unit": "Un", "price": 3455.88}, {"code": "2111.21", "designation": "Dépose avec enlèvement support bois jumelé", "unit": "Ens", "price": 6907.39}, {"code": "2112.1", "designation": "Dépose de support béton avec enlèvement", "unit": "Un", "price": 9148.69}, {"code": "", "designation": "Dépose avec enlèvement support BS effort", "unit": "Un", "price": 9624.91}, {"code": "", "designation": "Dépose avec enlèvement support Tubulaire", "unit": "Un", "price": 9109.37}, {"code": "2113.1", "designation": "Dépose de support BS ou tubulaire alignement", "unit": "Un", "price": 9109.37}, {"code": "2114", "designation": "Démolition des massifs de fondation", "unit": "Un", "price": 13255.55}, {"code": "2143.1", "designation": "Réfection des branchements 2 fils (déconnexion et reconnexion)", "unit": "Un", "price": 305.83}, {"code": "2143.2", "designation": "Réfection des branchements 4 fils(déconnexion et reconnexion)", "unit": "Un", "price": 436.9}, {"code": "2143.1", "designation": "Réfection des branchements 2 fils sur façade (déconnexion et reconnexion)", "unit": "Un", "price": 305.83}, {"code": "2143.2", "designation": "Réfection des branchements 4 fils sur façade (déconnexion et reconnexion)", "unit": "Un", "price": 436.9}, {"code": "", "designation": "Reprise des branchements 2 fils", "unit": "Un", "price": 4718.52}, {"code": "", "designation": "Reprise des branchements 4 fils", "unit": "Un", "price": 5286.49}, {"code": "", "designation": "Reprise des branchements 2 fils sur façade", "unit": "Un", "price": 4718.52}, {"code": "", "designation": "Reprise des branchements 4 fils sur façade", "unit": "Un", "price": 5286.49}, {"code": "", "designation": "Réfection des branchements en 2*6 mm²avec fourniture au niveau de la colonne montante", "unit": "Un", "price": 4726.34}, {"code": "", "designation": "Réfection des branchements collectifs en 4*16 sur façade avec fourniture", "unit": "Un", "price": 5295.23}, {"code": "3002-2141.3", "designation": "Réfection de la colonne montante en 10 mm²", "unit": "ML", "price": 392.38}, {"code": "3002-2141.3", "designation": "Réfection de la colonne montante en 16 mm²", "unit": "ML", "price": 392.38}, {"code": "3002-2141.3", "designation": "Réfection de la colonne montante en 25 mm²", "unit": "ML", "price": 392.38}, {"code": "3002-2141.3", "designation": "Réfection de la colonne montante en 50 mm²", "unit": "ML", "price": 890.45}, {"code": "3002-2141.3", "designation": "Réfection de la colonne montante en 70 mm²", "unit": "ML", "price": 1338.4}, {"code": "3002-2141.3", "designation": "Réfection de la colonne montante en 95 mm²", "unit": "ML", "price": 1342.77}, {"code": "3002-2141.3", "designation": "Réfection de liaison entre Coffret « C » et Tableau de Regroupement Compteurs en 25 mm²", "unit": "ML", "price": 392.38}, {"code": "3002-2141.3", "designation": "Réfection de liaison entre Coffret « C » et Tableau de Regroupement Compteurs en 50 mm²", "unit": "ML", "price": 890.45}, {"code": "3002-2141.3", "designation": "Réfection de liaison entre Coffret « C » et Tableau de Regroupement Compteurs en 70 mm²", "unit": "ML", "price": 1338.4}, {"code": "3002-2141.3", "designation": "Réfection de liaison entre Coffret « C » et Tableau de Regroupement Compteurs en 95 mm²", "unit": "ML", "price": 1342.77}, {"code": "3002-2141.3", "designation": "Réfection de la Colonne Montante en 2*16mm² Alu avec fourniture", "unit": "ML", "price": 392.38}, {"code": "", "designation": "Réfection de la Colonne Montante en 2*6mm² Cu avec fourniture", "unit": "ML", "price": 392.38}, {"code": "", "designation": "Remplacement coffret pied de colonne", "unit": "Un", "price": 16986.67}, {"code": "", "designation": "Remplacement coffret d'étage (coffret A)", "unit": "Un", "price": 11053.57}, {"code": "", "designation": "Remplacement boite de dérivation", "unit": "Ens", "price": 1310.7}, {"code": "3043.21", "designation": "Remplacement connecteur de Branchement", "unit": "Un", "price": 152.92}, {"code": "", "designation": "Remplacement serrure de la porte par serrure DENNY", "unit": "Un", "price": 4154.98}, {"code": "", "designation": "Remplacement cosse Cu grand modèle par diamètre", "unit": "Un", "price": 144.27}, {"code": "2043.404", "designation": "Remplacement liaison HTA c/c HPC transfo sans déflecteurs en 50mm² - par phase", "unit": "ML", "price": 240.45}, {"code": "2043.404", "designation": "Remplacement liaison MT c/c HPC transfo sans déflecteurs en 35 mm²- par phase", "unit": "ML", "price": 240.45}, {"code": "", "designation": "Remplacement d'un déflecteur - 30 KV", "unit": "Un", "price": 9598.76}, {"code": "", "designation": "Remplacement d'un déflecteur - 10 KV", "unit": "Un", "price": 9598.76}, {"code": "2043.31", "designation": "Remplacement tableau BT T IV 400 A", "unit": "Un", "price": 6540.24}, {"code": "2043.31", "designation": "Remplacement tableau BT T IV 800 A", "unit": "Un", "price": 6540.24}, {"code": "2043.31", "designation": "Remplacement tableau BT 1200 A (4 départs)", "unit": "Un", "price": 6540.24}, {"code": "2043.31", "designation": "Remplacement tableau BT 1200 A (3 départs)", "unit": "Un", "price": 6540.24}, {"code": "2043.201", "designation": "Remplacement intersec / 10 KV", "unit": "Un", "price": 5145.63}, {"code": "2043.302", "designation": "Remplacement inter sec 30 KV 200 et 400 A", "unit": "Un", "price": 15970.69}, {"code": "2043.202", "designation": "Remplacement de sectionneur / 10 KV", "unit": "Un", "price": 5145.63}, {"code": "2043.301", "designation": "Remplacement sectionneur 30 KV", "unit": "Un", "price": 14427.0}, {"code": "", "designation": "Pose cellule SF 6 Arrivée ou Départ 30 KV motorisée", "unit": "Un", "price": 14427.0}, {"code": "", "designation": "Dépose cellule SF 6 Arrivée ou Départ 30 KV motorisée avec réintégration", "unit": "Un", "price": 16831.5}, {"code": "", "designation": "Pose cellule SF 6 Arrivée ou Départ 10 KV motorisée", "unit": "Un", "price": 10579.8}, {"code": "", "designation": "Dépose cellule SF 6 Arrivée ou Départ 10 KV motorisée avec réintégration", "unit": "Un", "price": 13465.2}, {"code": "", "designation": "Pose cellule SF 6 Protection 30 KV", "unit": "Un", "price": 14427.0}, {"code": "", "designation": "Dépose cellule SF 6 Protection 30 KV avec réintégration", "unit": "Un", "price": 16831.5}, {"code": "", "designation": "Pose cellule SF 6 Protection 10 KV", "unit": "Un", "price": 10579.8}, {"code": "", "designation": "Dépose cellule SF 6 Protection 10 KV avec réintégration", "unit": "Un", "price": 13465.2}, {"code": "", "designation": "Rempl. Cellule DRARIA 700 Arrivée sans fournit.", "unit": "Un", "price": 5145.63}, {"code": "", "designation": "Rempl. Cellule DRARIA 700 Départ sans fournit.", "unit": "Un", "price": 5145.63}, {"code": "", "designation": "Rempl. Cellule DRARIA 700 protection sans fournit.", "unit": "Un", "price": 5145.63}, {"code": "", "designation": "Rempl. Cellule DRARIA 703 Arrivée sans fournit.", "unit": "Un", "price": 14427.0}, {"code": "", "designation": "Rempl. Cellule DRARIA 703 Départ sans fournit.", "unit": "Un", "price": 15970.69}, {"code": "", "designation": "Rempl. Cellule DRARIA 703 Protection sans fournit avec porte fusible.", "unit": "Un", "price": 19062.88}, {"code": "", "designation": "Rempl de cosses à brides pour câbles de 120 à 240 mm2", "unit": "Un", "price": 144.27}, {"code": "", "designation": "Pont Amovible", "unit": "Un", "price": 480.9}, {"code": "2043.308", "designation": "Pose de transformateur", "unit": "Un", "price": 8242.63}, {"code": "2134", "designation": "Dépose de transformateur", "unit": "Un", "price": 13397.87}, {"code": "", "designation": "Remplacement de la porte", "unit": "Un", "price": 12022.5}, {"code": "", "designation": "Remplacement de la porte (galvanisée)", "unit": "Un", "price": 14427.0}, {"code": "", "designation": "Remplacement cellule SF6 arrivée ou Départ 36 KV motorisé avec réintégration", "unit": "Un", "price": 31258.5}, {"code": "", "designation": "Remplacement cellule SF6 arrivée ou Départ 12 KV motorisé avec réintégration", "unit": "Un", "price": 24045.0}, {"code": "", "designation": "Remplacement cellule SF6 protection 36 KV avec réintégration", "unit": "Un", "price": 31258.5}, {"code": "", "designation": "Remplacement cellule SF6 protection 12 KV avec réintégration", "unit": "Un", "price": 24045.0}, {"code": "", "designation": "Remplacement Cellule classique Arrivée ou Départ ou protection sans fourniture D700", "unit": "Un", "price": 19062.88}, {"code": "", "designation": "Remplacement de Cellule classique Arrivée ou Départ ou protection sans fourniture D703", "unit": "Un", "price": 19062.88}, {"code": "", "designation": "Remplacement liaison BT Transfo Tableau de distribution en 1*240 mm² Cu", "unit": "ML", "price": 384.72}, {"code": "", "designation": "Remplacement liaison BT Transfo Tableau de distribution en 1*120 mm² Cu", "unit": "ML", "price": 384.72}, {"code": "", "designation": "Remplacement d'isolateurs entrés Poste type Haut", "unit": "Ens", "price": 4809.0}, {"code": "", "designation": "Pose Support béton de 9 m / 160", "unit": "Un", "price": 31922.24}, {"code": "", "designation": "Pose Support béton de 9 m / 250", "unit": "Un", "price": 31830.87}, {"code": "", "designation": "Pose Support béton de 9 m / 400", "unit": "Un", "price": 33369.75}, {"code": "", "designation": "Pose Support béton de 9 m / 630", "unit": "Un", "price": 36947.64}, {"code": "", "designation": "Pose Support béton de 11 m / 250", "unit": "Un", "price": 40572.81}, {"code": "", "designation": "Pose Support béton de 11 m / 400", "unit": "Un", "price": 38017.89}, {"code": "", "designation": "Pose Support béton de 11 m / 630", "unit": "Un", "price": 44535.96}, {"code": "", "designation": "Pose Support béton de 11 m / 1000", "unit": "Un", "price": 74040.9}, {"code": "", "designation": "Pose Support béton de 12 m / 250", "unit": "Un", "price": 41026.78}, {"code": "", "designation": "Pose Support béton de 12 m / 400", "unit": "Un", "price": 38776.27}, {"code": "", "designation": "Pose Support béton de 12 m / 630", "unit": "Un", "price": 51596.1}, {"code": "", "designation": "Pose Support béton de 12 m / 1000", "unit": "Un", "price": 84325.77}, {"code": "", "designation": "Pose Support Galvanisé 67 BSG 45", "unit": "Un", "price": 24252.28}, {"code": "", "designation": "Pose Support Galvanisé 67 BSG 66", "unit": "Un", "price": 26465.83}, {"code": "", "designation": "Pose Support Galvanisé 67 BSG 77", "unit": "Un", "price": 29607.05}, {"code": "", "designation": "Pose Support Galvanisé 96 BSG 55", "unit": "Un", "price": 28613.85}, {"code": "", "designation": "Pose Support Galvanisé 96 BSG 66", "unit": "Un", "price": 28963.37}, {"code": "", "designation": "Pose Support Galvanisé 96 BSG 77", "unit": "Un", "price": 31102.65}, {"code": "", "designation": "Pose Support Galvanisé 96 BSG 99", "unit": "Un", "price": 84553.61}, {"code": "", "designation": "Pose Support Galvanisé 106 BSG 55", "unit": "Un", "price": 28727.44}, {"code": "", "designation": "Pose Support Galvanisé 106 BSG 66", "unit": "Un", "price": 28963.37}, {"code": "", "designation": "Pose Support Galvanisé 106 BSG 88", "unit": "Un", "price": 58842.35}, {"code": "", "designation": "Pose Support Galvanisé 126 BSG 77", "unit": "Un", "price": 45106.08}, {"code": "", "designation": "Pose Support Galvanisé 146 BSG 77", "unit": "Un", "price": 45499.29}, {"code": "", "designation": "9TG160", "unit": "Un", "price": 29001.51}, {"code": "5812025", "designation": "9TG250", "unit": "Un", "price": 28918.5}, {"code": "5813040", "designation": "9TG400", "unit": "Un", "price": 30316.58}, {"code": "5816025", "designation": "9TG630", "unit": "Un", "price": 33567.11}, {"code": "", "designation": "Remplacement Câble MTS sur 100 ml au max 120 mm² 30 kV force majeur (glissement de terrain, inondation,....) ALU", "unit": "ML", "price": 312.585}, {"code": "", "designation": "Remplacement Câble MTS sur 100 ml au max 185 mm² 30/10kV force majeur (glissement de terrain, innondation,....) ALU", "unit": "ML", "price": 312.585}, {"code": "", "designation": "Remplacement Câble MTS sur 100 ml au max 240 mm² 10 kV force majeur ( glissement de terrain, inondation,....) ALU", "unit": "ML", "price": 312.585}, {"code": "1003", "designation": "Ouverture de Tranchée type D (0,8 à 1 *50 cm)", "unit": "Ml", "price": 721.35}, {"code": "1004", "designation": "Ouverture de Tranchée type E (0,8 à 1 *60 cm)", "unit": "Ml", "price": 865.62}, {"code": "1005", "designation": "Ouverture de Tranchée type F (0,8 à 1 *90 cm)", "unit": "Ml", "price": 1298.43}, {"code": "2011.1", "designation": "Fouille en terrain normal", "unit": "M3", "price": 5164.866}, {"code": "2111", "designation": "Réfection de chaussée bitumée.", "unit": "M²", "price": 1788.948}, {"code": "2031", "designation": "Remise en état terrain carrelé avec fourniture", "unit": "M²", "price": 201.978}, {"code": "2041", "designation": "Remise en état terrain bétonné avec fourniture", "unit": "M²", "price": 115.416}, {"code": "3502", "designation": "Confect. boite de jonct. 10 KV (tripolaire ou unipol. les 3 phases)", "unit": "Un", "price": 8584.065}, {"code": "3503", "designation": "Confect. Boite de jonct. 30KV (tripolaire ou unipol. les 3 phases)", "unit": "Un", "price": 9872.877}, {"code": "2044.52", "designation": "Confect. boite d'extrém. type ext. 10 KV (les3 phases)", "unit": "Un", "price": 9747.843}, {"code": "2044.51", "designation": "Confect. boite d'extrém. type int.10 KV (les 3 phases)", "unit": "Un", "price": 7502.04}, {"code": "2044.52", "designation": "Confect. boite d'extrém. Type ext.30 KV( Les 3 phases)", "unit": "Un", "price": 9747.843}, {"code": "2044.51", "designation": "Confect. boite d'extrém. type int.30 KV( Les 3 phases)", "unit": "Un", "price": 7502.04}, {"code": "2032.21", "designation": "Remplacement émergence HT30KV / tripolaire 12 Ml Maximum", "unit": "ML", "price": 625.17}, {"code": "2032.22", "designation": "Pose Emergence HTA (unipolaire+ Protection Mécanique)", "unit": "ML", "price": 1202.25}, {"code": "2012", "designation": "Démolition de bitume", "unit": "M2", "price": 423.192}, {"code": "1402", "designation": "Ouverture tranchée en terrain normal nécessitent un engin", "unit": "m3", "price": 2164.05}, {"code": "", "designation": "Remise en état terrain bitumé", "unit": "M²", "price": 1788.948}, {"code": "", "designation": "Dépose remonté MT (unipolaire par phase)", "unit": "ML", "price": 192.36}, {"code": "", "designation": "Dépose remonté MT (les trois phases)", "unit": "mL", "price": 577.08}, {"code": "", "designation": "Remplacement émergence MT (les trois phases)", "unit": "ML", "price": 1202.25}, {"code": "", "designation": "Dépose émergence MT (les trois phases)", "unit": "ML", "price": 480.9}, {"code": "", "designation": "pose émergence MT (les trois phases+protection mécanique)", "unit": "ML", "price": 1202.25}, {"code": "", "designation": "Grillage avertisseur", "unit": "Ml", "price": 28.854}, {"code": "", "designation": "Apport sable", "unit": "m3", "price": 2260.23}, {"code": "", "designation": "Enlèvement de terres excédentaires", "unit": "m3", "price": 865.62}, {"code": "1001", "designation": "Ouverture de Tranchée Type B L=40 cm P=40-80", "unit": "Ml", "price": 461.664}, {"code": "1002", "designation": "Ouverture de Tranchée Type C L=40 cm P=80-100", "unit": "Ml", "price": 577.08}, {"code": "1003", "designation": "Ouverture de Tranchée Type D L=50 cm P=80-100", "unit": "Ml", "price": 721.35}, {"code": "1004", "designation": "Ouverture de Tranchée Type E L=60 cm P=80-100", "unit": "Ml", "price": 865.62}, {"code": "1005", "designation": "Ouverture de Tranchée Type F L=90 cm P=80-100", "unit": "Ml", "price": 1298.43}, {"code": "1006", "designation": "Ouverture de Tranchée Type G L=40 cm P=100-120", "unit": "Ml", "price": 692.496}, {"code": "1007", "designation": "Ouverture de Tranchée Type H L=50 cm P=100-120", "unit": "Ml", "price": 865.62}, {"code": "1008", "designation": "Ouverture de Tranchée Type I L=60 cm P=100-120", "unit": "Ml", "price": 1038.744}, {"code": "1009", "designation": "Ouverture de Tranchée Type J L=90 cm P=100-120", "unit": "Ml", "price": 1562.925}, {"code": "3002", "designation": "Remplacement réseau BT souterrain sur 100 Ml max en 10 mm²", "unit": "Ml", "price": 62.517}, {"code": "3002", "designation": "Remplacement réseau BT souterrain sur 100 Ml max en 16 mm²", "unit": "Ml", "price": 62.517}, {"code": "3002", "designation": "Remplacement réseau BT souterrain sur 100 Ml max en 25 mm²", "unit": "ML", "price": 62.517}, {"code": "", "designation": "Remplacement réseau BT souterrain sur 100 Ml max en 50 mm²", "unit": "ML", "price": 62.517}, {"code": "", "designation": "Remplacement réseau BT souterrain sur 100 Ml max en 70 mm²", "unit": "ML", "price": 158.697}, {"code": "", "designation": "Remplacement réseau BT souterrain sur 100 Ml max en 95 mm²", "unit": "ML", "price": 158.697}, {"code": "", "designation": "Remplacement réseau BT souterrain sur 100 Ml max en 120 mm²", "unit": "ML", "price": 158.697}, {"code": "3501", "designation": "Confection boite de jonction en BT", "unit": "Un", "price": 5155.248}, {"code": "", "designation": "Remplacement émergence BT en 150mm² en cuivre", "unit": "Ml", "price": 144.27}, {"code": "", "designation": "Remplacement émergence BT en 95mm² en cuivre", "unit": "Ml", "price": 144.27}, {"code": "2111", "designation": "Remise en état terrain bitumé avec fourniture", "unit": "M²", "price": 1788.948}, {"code": "2031", "designation": "Remise en état terrain carrelé avec fourniture", "unit": "M²", "price": 201.978}, {"code": "2041", "designation": "Remise en état terrain bétonné avec fourniture", "unit": "M²", "price": 115.416}, {"code": "", "designation": "Pose Coffret pour regroupement de compteur (08compteurs)", "unit": "Un", "price": 1241.98}, {"code": "", "designation": "Pose Coffret pour regroupement de compteur (10compteurs)", "unit": "Un", "price": 1379.99}, {"code": "", "designation": "Pose Coffret pour regroupement de compteur (12compteurs)", "unit": "Un", "price": 1517.97}, {"code": "", "designation": "Pose Coffret pour regroupement de compteur (15compteurs)", "unit": "Un", "price": 1655.98}, {"code": "", "designation": "Pose Coffret pour regroupement de compteur (16compteurs)", "unit": "Un", "price": 1724.97}, {"code": "", "designation": "Pose Coffret pour regroupement de compteur (20compteurs)", "unit": "Un", "price": 2069.94}, {"code": "", "designation": "Câble 2x6 mm² y compris collier de fixation", "unit": "Ml", "price": 690.0}, {"code": "", "designation": "Dépose Compteur 2 fils ou 4 fils", "unit": "Un", "price": 621.01}, {"code": "", "designation": "Pose Compteur 2 fils ou 4 fils", "unit": "Un", "price": 965.99}, {"code": "", "designation": "Démolition des murs et nettoyage total des débris y compris transport à la décharge publique", "unit": "M²", "price": 604.06}, {"code": "", "designation": "Mur en briques creuses 10 cm d'épaisseur", "unit": "M²", "price": 551.98}, {"code": "", "designation": "Enduit en ciment sur mur intérieur et extérieur", "unit": "M²", "price": 670.34}, {"code": "", "designation": "Porte grillagée pour regroupement de compteur", "unit": "UN", "price": 5461.25}]; }
+if(!DB.contracts.some(c => c.ref === "05/Gaz/2026")) DB.contracts.push({ id: 9005, client_id: 1, ref: "05/Gaz/2026", title: "Marché à commande (dépannage) — Gaz", start: "2026-01-01", end: "2026-12-31", lines: [], docs: [] });
+{ const gc = DB.contracts.find(c => c.ref === "05/Gaz/2026"); if(gc && (!gc.lines || gc.lines.length < 100)) gc.lines = [{"code": "1001", "designation": "Tranchée type B(40≤pr≤80) (L≤40)", "unit": "ML", "price": 589.87}, {"code": "1002", "designation": "Tranchée type C(80≤pr≤100) (L≤40)", "unit": "ML", "price": 725.99}, {"code": "1003", "designation": "Tranchée type D(100≤pr≤120) (L≤40)", "unit": "ML", "price": 890.47}, {"code": "1004", "designation": "Tranchée Type E(100≤pr≤120) (40<L≤50)", "unit": "ML", "price": 1060.63}, {"code": "1005", "designation": "Tranchée type F(100≤pr≤120) (50<L≤60)", "unit": "ML", "price": 1157.05}, {"code": "1006", "designation": "Tranchée type G(100≤pr≤120) (60<L≤70)", "unit": "ML", "price": 1310.19}, {"code": "1007", "designation": "Tranchée type H(120≤pr≤130) (60<L≤70)", "unit": "ML", "price": 1644.82}, {"code": "1008", "designation": "Tranchée type I(120≤pr≤130) (70<L≤80)", "unit": "ML", "price": 1985.13}, {"code": "1101", "designation": "Terrassement en grande masse 130<profondeur ≤1,5ml", "unit": "M3", "price": 2053.19}, {"code": "1102", "designation": "Terrassement en grande masse profondeur > 1,5ml", "unit": "M3", "price": 3975.93}, {"code": "1201", "designation": "Fouilles annexes", "unit": "M3", "price": 2847.24}, {"code": "1401", "designation": "Terrain dur (roches moyennes et dures)", "unit": "M3", "price": 3318.0}, {"code": "1402", "designation": "Terrain très dur (roches très dures ou béton armé)", "unit": "M3", "price": 7968.88}, {"code": "1403", "designation": "Fouilles dans l'eau (lors de l'exécution des tranchées)", "unit": "ML", "price": 391.35}, {"code": "1501", "designation": "Terrassement en sous œuvre (terrains encombrés /obstacles≤25 cm)", "unit": "UN", "price": 578.52}, {"code": "1601", "designation": "Apport de tout venant", "unit": "M3", "price": 2745.15}, {"code": "1603", "designation": "Apport de tuf ou sable", "unit": "M3", "price": 2869.93}, {"code": "1701", "designation": "Enlèvement et transport des terres excédentaires", "unit": "M3", "price": 1037.94}, {"code": "2001", "designation": "Démolition revêtement Pavage", "unit": "M2", "price": 289.26}, {"code": "2011", "designation": "Démolition revêtement bitumeux (Épaisseur ≤10cm)", "unit": "M2", "price": 408.37}, {"code": "2012", "designation": "Démolition revêtement bitumeux (10<Épaisseur ≤30cm)", "unit": "M2", "price": 623.9}, {"code": "2013", "designation": "Démolition revêtement bitumeux (Épaisseur >30cm)", "unit": "M2", "price": 1020.92}, {"code": "2021", "designation": "Démolition revêtement empierré", "unit": "M2", "price": 266.57}, {"code": "2031", "designation": "Démolition revêtement dallage/carrelage", "unit": "M2", "price": 238.22}, {"code": "2041", "designation": "Démolition revêtement cimenté (béton maigre)", "unit": "M2", "price": 192.84}, {"code": "2051", "designation": "Dépose bordures trottoirs", "unit": "ML", "price": 187.17}, {"code": "2101", "designation": "Réfection revêtement Pavage", "unit": "M2", "price": 731.66}, {"code": "2111", "designation": "Réfection chaussée bitumée", "unit": "M2", "price": 2903.96}, {"code": "2112", "designation": "Réfection trottoir bitumé", "unit": "M2", "price": 1644.82}, {"code": "2121", "designation": "Réfection chaussée empierrée", "unit": "M2", "price": 499.12}, {"code": "2131", "designation": "Réfection trottoir dallé ou carrelé", "unit": "M2", "price": 2557.98}, {"code": "2141", "designation": "Réfection trottoir cimenté", "unit": "M2", "price": 1378.25}, {"code": "2151", "designation": "Réfection bordure trottoir", "unit": "ML", "price": 873.46}, {"code": "3001", "designation": "Canalisation Acier < Ø 100", "unit": "ML", "price": 238.22}, {"code": "3002", "designation": "Canalisation Acier Ø100", "unit": "ML", "price": 306.28}, {"code": "3003", "designation": "Canalisation Acier Ø150", "unit": "ML", "price": 391.35}, {"code": "3004", "designation": "Canalisation Acier Ø200", "unit": "ML", "price": 453.74}, {"code": "", "designation": "Canalisation Acier Ø250", "unit": "ML", "price": 1355.56}, {"code": "3005", "designation": "Canalisation Acier Ø300", "unit": "ML", "price": 1417.95}, {"code": "3006", "designation": "Canalisation Acier Ø>=400", "unit": "ML", "price": 2268.72}, {"code": "3007", "designation": "passage sous fourreau (coef majoration)", "unit": "K", "price": 6.8}, {"code": "3051", "designation": "Coupe sur Acier Ø<100", "unit": "UN", "price": 170.15}, {"code": "3052", "designation": "Coupe sur Acier Ø100", "unit": "UN", "price": 340.31}, {"code": "3053", "designation": "Coupe sur Acier Ø150", "unit": "UN", "price": 510.46}, {"code": "3054", "designation": "Coupe sur Acier Ø200", "unit": "UN", "price": 680.62}, {"code": "", "designation": "Coupe sur Acier Ø250", "unit": "UN", "price": 964.21}, {"code": "3055", "designation": "Coupe sur Acier Ø300", "unit": "UN", "price": 1134.36}, {"code": "3056", "designation": "Coupe sur Acier Ø>=400", "unit": "UN", "price": 1701.54}, {"code": "3057", "designation": "Les Coupes sur acier en fond de fouille (majoration)", "unit": "K", "price": 6.8}, {"code": "3101", "designation": "Soudure Hors fouille Ø<100", "unit": "UN", "price": 1191.08}, {"code": "3102", "designation": "Soudure Hors fouille Ø100", "unit": "UN", "price": 1588.1}, {"code": "3103", "designation": "Soudure Hors fouille Ø150", "unit": "UN", "price": 2268.72}, {"code": "3104", "designation": "Soudure Hors fouille Ø200", "unit": "UN", "price": 2835.9}, {"code": "", "designation": "Soudure Hors fouille Ø250", "unit": "UN", "price": 3970.26}, {"code": "3105", "designation": "Soudure Hors fouille Ø300", "unit": "UN", "price": 4537.44}, {"code": "3151", "designation": "DN <100 mm", "unit": "UN", "price": 226.87}, {"code": "3152", "designation": "DN 100 mm", "unit": "UN", "price": 255.23}, {"code": "3153", "designation": "DN 150 mm", "unit": "UN", "price": 255.23}, {"code": "3154", "designation": "DN 200 mm", "unit": "UN", "price": 306.28}, {"code": "", "designation": "DN 250 mm", "unit": "UN", "price": 419.71}, {"code": "3155", "designation": "DN 300 mm", "unit": "UN", "price": 470.76}, {"code": "3156", "designation": "DN mm>=400", "unit": "UN", "price": 470.76}, {"code": "3161", "designation": "DN <100 mm", "unit": "UN", "price": 323.29}, {"code": "3162", "designation": "DN 100 mm", "unit": "UN", "price": 363.0}, {"code": "3163", "designation": "DN 150 mm", "unit": "UN", "price": 470.76}, {"code": "3164", "designation": "DN 200 mm", "unit": "UN", "price": 584.2}, {"code": "", "designation": "DN 250 mm", "unit": "UN", "price": 839.43}, {"code": "3165", "designation": "DN 300 mm", "unit": "UN", "price": 952.86}, {"code": "3166", "designation": "DN mm>=400", "unit": "UN", "price": 1508.7}, {"code": "3171", "designation": "DN <100 mm", "unit": "UN", "price": 62.39}, {"code": "3172", "designation": "DN 100 mm", "unit": "UN", "price": 90.75}, {"code": "3173", "designation": "DN 150 mm", "unit": "UN", "price": 113.44}, {"code": "3174", "designation": "DN 200 mm", "unit": "UN", "price": 158.81}, {"code": "", "designation": "DN 250 mm", "unit": "UN", "price": 209.86}, {"code": "3175", "designation": "DN 300 mm", "unit": "UN", "price": 255.23}, {"code": "3176", "designation": "DN mm>=400", "unit": "UN", "price": 397.03}, {"code": "3221", "designation": "Pose joint isolant AC-CU ou prise en charge (toutes sujestions comprises)", "unit": "UN", "price": 1871.69}, {"code": "3301", "designation": "Soudure en Fond Fouille Ø<100", "unit": "UN", "price": 3176.21}, {"code": "3302", "designation": "Soudure en Fond Fouille Ø100", "unit": "UN", "price": 3573.23}, {"code": "3303", "designation": "Soudure en Fond Fouille Ø150", "unit": "UN", "price": 4253.85}, {"code": "3304", "designation": "Soudure en Fond Fouille Ø200", "unit": "UN", "price": 4821.03}, {"code": "", "designation": "Soudure en Fond Fouille F Ø250", "unit": "UN", "price": 5955.39}, {"code": "3305", "designation": "Soudure en Fond Fouille Ø300", "unit": "UN", "price": 6522.57}, {"code": "3306", "designation": "Soudure en Fond Fouille Ø>=400", "unit": "UN", "price": 7656.93}, {"code": "3611", "designation": "Enrobage à Chaud sur tube nu ou parti de tube nu Ø≤100(Gaine thermo rétractable)", "unit": "ML", "price": 1043.61}, {"code": "3612", "designation": "Enrobage à Chaud sur tube nu ou parti de tube nu Ø100à150(Gaine thermo rétractable)", "unit": "ML", "price": 1321.53}, {"code": "3613", "designation": "Enrobage à Chaud sur tube nu ou parti de tube nu Ø>150(Gaine thermo rétractable)", "unit": "ML", "price": 2200.66}, {"code": "38026", "designation": "Soudure de Câble de shunt (cosse)", "unit": "UN", "price": 397.03}, {"code": "", "designation": "Soudure de câble de shunt Aluminothermie(Y compris l'enrobage)", "unit": "UN", "price": 26589.4}, {"code": "3401", "designation": "- DN 50 mm et au-dessous", "unit": "UN", "price": 646.59}, {"code": "3402", "designation": "- DN 100 mm", "unit": "UN", "price": 794.05}, {"code": "3403", "designation": "- DN 150 mm", "unit": "UN", "price": 964.21}, {"code": "3404", "designation": "- DN 200 mm", "unit": "UN", "price": 1191.08}, {"code": "3405", "designation": "- DN 300 mm", "unit": "UN", "price": 1769.6}, {"code": "3406", "designation": "- DN 400 mm", "unit": "UN", "price": 2722.46}, {"code": "3411", "designation": "- DN 50 mm et au-dessous", "unit": "UN", "price": 431.06}, {"code": "3412", "designation": "- DN 100 mm", "unit": "UN", "price": 521.81}, {"code": "3413", "designation": "- DN 150 mm", "unit": "UN", "price": 635.24}, {"code": "3414", "designation": "- DN 200 mm", "unit": "UN", "price": 777.04}, {"code": "3415", "designation": "- DN 300 mm", "unit": "UN", "price": 1168.39}, {"code": "3416", "designation": "- DN 400 mm", "unit": "UN", "price": 1797.96}, {"code": "3421", "designation": "POSE DE NIPPLES AVEC VANNATTES DE PURGE", "unit": "UN", "price": 2041.85}, {"code": "6001", "designation": "pose canalisation PE DN 20mm", "unit": "ML", "price": 130.45}, {"code": "6002", "designation": "Pose canalisation PE DN 40mm", "unit": "ML", "price": 147.47}, {"code": "6003", "designation": "Tube PE DN 63mm", "unit": "ML", "price": 187.17}, {"code": "6005", "designation": "Tube PE DN 125mm", "unit": "ML", "price": 323.29}, {"code": "6006", "designation": "Tube PE DN 200mm", "unit": "ML", "price": 397.03}, {"code": "6007", "designation": "Tube PE DN 250mm", "unit": "ML", "price": 470.76}, {"code": "6008", "designation": "Tube PE DN 315mm", "unit": "ML", "price": 544.49}, {"code": "6009", "designation": "passage sous fourreau (coef majoration)", "unit": "K", "price": 6.8}, {"code": "6051", "designation": "Coupe sur PE DN <= 63 mm", "unit": "UN", "price": 85.08}, {"code": "6052", "designation": "Coupe surr PE DN 90mm", "unit": "UN", "price": 102.09}, {"code": "6053", "designation": "Coupe Sur PE DN 125mm", "unit": "UN", "price": 226.87}, {"code": "6054", "designation": "Coupe sur PE DN 200mm", "unit": "UN", "price": 351.65}, {"code": "6055", "designation": "Coupe sur PE DN 250mm", "unit": "UN", "price": 476.43}, {"code": "6056", "designation": "Coupe sur PE DN 315mm", "unit": "UN", "price": 601.21}, {"code": "6201", "designation": "Manchon electrosoudable DN 20mm", "unit": "UN", "price": 414.04}, {"code": "6203", "designation": "Manchon electrosoudable DN 40mm", "unit": "UN", "price": 493.45}, {"code": "6204", "designation": "Manchon electrosoudable DN 63mm", "unit": "UN", "price": 618.23}, {"code": "6206", "designation": "Manchon electrosoudable DN125mm", "unit": "UN", "price": 1230.78}, {"code": "6207", "designation": "Manchon electrosoudable DN 200mm", "unit": "UN", "price": 1650.49}, {"code": "6208", "designation": "Manchon electrosoudable DN 250mm", "unit": "UN", "price": 2070.21}, {"code": "6209", "designation": "Manchon electrosoudable DN 315mm", "unit": "UN", "price": 2489.92}, {"code": "6601", "designation": "Fusion Selle PE Ø<=63", "unit": "UN", "price": 816.74}, {"code": "6602", "designation": "Fusion Selle PE Ø90 et Ø125", "unit": "UN", "price": 1230.78}, {"code": "6603", "designation": "Fusion Selle PE >Ø125", "unit": "UN", "price": 1644.82}, {"code": "6402", "designation": "Raccord d'assemblage PE/Acier DN <=40mm", "unit": "UN", "price": 2229.02}, {"code": "6403", "designation": "Raccord d'assemblage PE/Acier DN 63mm", "unit": "UN", "price": 2433.2}, {"code": "6404", "designation": "Raccord d'assemblage PE/Acier DN 90mm", "unit": "UN", "price": 4236.83}, {"code": "6405", "designation": "Raccord d'assemblage PE/Acier DN 125mm", "unit": "UN", "price": 5586.72}, {"code": "", "designation": "Raccord d'assemblage PE/Acier DN 200mm", "unit": "UN", "price": 6936.61}, {"code": "", "designation": "Raccord d'assemblage PE/Acier DN 250mm", "unit": "UN", "price": 8286.5}, {"code": "", "designation": "Raccord d'assemblage PE/Acier DN 315mm", "unit": "UN", "price": 9636.39}, {"code": "6406", "designation": "Raccord d'assemblage PE/Cuivre ≤DN 20", "unit": "UN", "price": 402.7}, {"code": "6407", "designation": "Raccord d'assemblage PE/Cuivre >DN20 mm", "unit": "UN", "price": 652.26}, {"code": "6550", "designation": "Branchement PE DN20 encastré en façade longueur 1,50 ml", "unit": "UN", "price": 3658.31}, {"code": "810x", "designation": "Maçonnerie en béton armé y compris pose du regard de visite", "unit": "UN", "price": 119555.87}, {"code": "", "designation": "Intervention dans les deux heures qui suivent l'appel ou la demande urgente", "unit": "UN", "price": 11343.6}]; }
+function loadDB(){
+  try{ const d = JSON.parse(localStorage.getItem(DB_KEY)); if(d && d.interventions) return d; }catch(e){}
+  return seedDB();
+}
+function seedDB(){
+  return {
+  company:{ name:"ZIAMA GAZ — GUENDOUZI Saber", brand:"ZiamaGaz", address:"Lot N°139 Baraki Est R.D.C, Baraki, Alger",
+    rc:"16/00-5127228 A 18", nif:"185161303987138", nis:"198516130398711", ai:"16143838225",
+    rib:"001 00636 0300000087/93", tel:"", mob:"0551 46 51 51",
+    email:"ziamagaz2018@gmail.com", capital:"" },
+  clients:[], teams:[], contracts:[], interventions:[], invoices:[], documents:[],
+  seq:{client:1, team:1, contract:1, interv:1, invoice:1} };
+}
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+function uid(kind){ return DB.seq[kind]++; }
+function fmt(n){ return (Math.round((+n||0)*100)/100).toLocaleString("fr-DZ"); }
+function today(){ return new Date().toISOString().slice(0,10); }
+function byId(arr,id){ return arr.find(x=>x.id===+id); }
+function clientName(id){ const c=byId(DB.clients,id); return c? c.name : "—"; }
+function teamName(id){ const t=byId(DB.teams,id); return t? t.name : "—"; }
+function esc(s){ return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+const STATUS = {
+  new:        {ar:"جديدة",          cls:"b-new"},
+  dispatched: {ar:"أُرسلت للفرقة",  cls:"b-dispatched"},
+  in_progress:{ar:"قيد الإنجاز",    cls:"b-progress"},
+  done:       {ar:"منجزة — بطاقة عملية", cls:"b-done"},
+  at_controller:{ar:"عند المراقب",  cls:"b-controller"},
+  returned:   {ar:"أرجعها المراقب", cls:"b-returned"},
+  validated:  {ar:"متحقق منها",     cls:"b-validated"},
+  invoiced:   {ar:"مفوترة",         cls:"b-invoiced"},
+};
+function badge(st){ const s=STATUS[st]||STATUS.new; return `<span class="badge ${s.cls}">${s.ar}</span>`; }
+function sectionSum(lines, section, field){ return lines.filter(l=>(l.section||"MEO")===section).reduce((a,l)=> a + (+l.price||0) * (+l[field]||0), 0); }
+function intervTotal(iv, field){ return sectionSum(iv.lines,"MEO",field) + sectionSum(iv.lines,"FOUR",field)*1.15; }
+function moneyWords(n){
+  const u=["","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize","dix-sept","dix-huit","dix-neuf"];
+  const t=["","","vingt","trente","quarante","cinquante","soixante","soixante","quatre-vingt","quatre-vingt"];
+  function two(x){ if(x<20) return u[x]; let d=Math.floor(x/10), r=x%10;
+    if(d===7||d===9){ return t[d]+"-"+u[10+r]; }
+    if(r===0) return t[d]+(d===8?"s":"");
+    if(r===1 && d!==8) return t[d]+" et un";
+    return t[d]+"-"+u[r]; }
+  function three(x){ let h=Math.floor(x/100), r=x%100; let out="";
+    if(h) out += (h>1? u[h]+" ":"")+"cent"+(h>1&&r===0?"s":"");
+    if(r) out += (out?" ":"")+two(r); return out; }
+  function words(x){ if(x===0) return "zéro"; let parts=[];
+    const M=Math.floor(x/1000000), K=Math.floor((x%1000000)/1000), R=x%1000;
+    if(M) parts.push((M>1? three(M)+" ":"")+"million"+(M>1?"s":""));
+    if(K) parts.push((K>1? three(K)+" ":"")+"mille");
+    if(R) parts.push(three(R));
+    return parts.join(" "); }
+  const di=Math.floor(n), ce=Math.round((n-di)*100);
+  return words(di)+" dinars"+(ce? " et "+words(ce)+" centimes" : "");
+}
+
+let VIEW = "dashboard";
+document.getElementById("mainNav").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-view]"); if(!b) return;
+  VIEW = b.dataset.view; render();
+});
+function render(){
+  document.querySelectorAll("#mainNav button").forEach(b=> b.classList.toggle("on", b.dataset.view===VIEW));
+  document.getElementById("ctrlCount").textContent = DB.interventions.filter(i=>i.status==="at_controller").length;
+  const app = document.getElementById("app");
+  if(VIEW==="dashboard") app.innerHTML = vDashboard();
+  else if(VIEW==="interventions") app.innerHTML = vInterventions();
+  else if(VIEW==="attachements") app.innerHTML = vAttachements();
+  else if(VIEW==="documents") app.innerHTML = vDocuments();
+  else if(VIEW==="controller") app.innerHTML = vController();
+  else if(VIEW==="invoices") app.innerHTML = vInvoices();
+  else if(VIEW==="contracts") app.innerHTML = vContracts();
+  else if(VIEW==="clients") app.innerHTML = vClients();
+  else if(VIEW==="teams") app.innerHTML = vTeams();
+}
+
+/* ============ Dashboard ============ */
+function vDashboard(){
+  const iv = DB.interventions;
+  const invTotal = DB.invoices.reduce((a,x)=>a+(+x.total_ttc||0),0);
+  const pending = iv.filter(i=>["new","dispatched","in_progress"].includes(i.status)).length;
+  const atCtrl = iv.filter(i=>i.status==="at_controller").length;
+  const validated = iv.filter(i=>i.status==="validated").length;
+  const waitCA = iv.filter(i=>i.status==="validated").reduce((a,x)=>a + Math.round(intervTotal(x,"qty_done")*1.19*100)/100, 0);
+  const STAGE_ICONS = [["new","🆕"],["dispatched","📤"],["in_progress","🛠"],["done","📋"],["at_controller","✍️"],["validated","✅"],["invoiced","🧾"]];
+  const stageIcons = st => { const order = ["new","dispatched","in_progress","done","at_controller","validated","invoiced"];
+    const cur = st === "returned" ? 4 : Math.max(0, order.indexOf(st));
+    return STAGE_ICONS.map(([k,ic],ix)=>`<span title="${STATUS[k].ar}" style="opacity:${ix<=cur? 1 : .25}; ${ix===cur? "font-size:17px; text-decoration:underline" : ""}">${st==="returned" && ix===4? "↩️" : ic}</span>`).join(" › "); };
+  const recent = [...iv].slice(-8).reverse().map(i=>`
+    <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}</td><td>${esc(clientName(i.client_id))}</td>
+    <td>${badge(i.status)}<br><span style="white-space:nowrap">${stageIcons(i.status)}</span></td>
+    <td>${esc(i.sent_controller_at || (i.workcard? (i.workcard.date_end||"—") : "—"))}</td>
+    <td>${fmt(intervTotal(i,"qty_done"))} دج</td></tr>`).join("");
+  return `
+  <div class="grid">
+    <div class="stat"><div class="n">${iv.length}</div><div class="l">مجموع التدخلات</div></div>
+    <div class="stat"><div class="n">${pending}</div><div class="l">تدخلات جارية / جديدة</div></div>
+    <div class="stat"><div class="n">${atCtrl}</div><div class="l">عند المراقب</div></div>
+    <div class="stat"><div class="n">${validated}</div><div class="l">عدد الأشغال المنتظرة للفوترة</div></div>
+    <div class="stat"><div class="n">${fmt(waitCA)} دج</div><div class="l">رقم الأعمال المنتظر للفوترة (TTC)</div></div>
+    <div class="stat"><div class="n">${fmt(invTotal)} دج</div><div class="l">رقم الأعمال المفوتر (TTC)</div></div>
+    <div class="stat"><div class="n">${fmt(Math.round((invTotal+waitCA)*100)/100)} دج</div><div class="l">رقم الأعمال الإجمالي (TTC)</div></div>
+    <div class="stat"><div class="n">${DB.contracts.length}</div><div class="l">عقود نشطة</div></div>
+  </div>
+  <div class="card"><h2>📋 جدول متابعة الأشغال — الحالة والمرحلة</h2>
+    <p class="mut">كل شغل يبان بمرحلته بالأيقونات: 🆕 جديدة › 📤 للفرقة › 🛠 قيد الإنجاز › 📋 بطاقة عملية › ✍️ عند المراقب للإمضاء › ✅ متحقق منها (تستنى الفوترة) › 🧾 مفوترة. الأيقونة المُسطّرة هي المرحلة الحالية، وتاريخ الإرسال للمراقب يتسجل وحده نهار تتبعث الأتاشمو.</p>
+    ${iv.length? `<table><tr><th>المرجع</th><th>الشغل</th><th>المؤسسة</th><th>الحالة والمرحلة</th><th>تاريخ الإرسال للمراقب</th><th>قيمة الأتاشمو</th></tr>${recent}</table>` : `<div class="empty">لا توجد تدخلات بعد — ابدأ من تبويب «التدخلات».</div>`}
+  </div>
+  <div class="card"><h2>سير العمل</h2>
+    <p class="mut">تدخل جديد ← أتاشمو بالأسعار الوحدوية للعقد ← إرسال للفرقة عبر واتساب ← إنجاز وبطاقة عملية ← تحقق المراقب ← فاتورة مطابقة للأتاشمو المتحقق منه.</p>
+  </div>`;
+}
+
+/* ============ Clients / Teams / Contracts ============ */
+function vClients(){
+  const rows = DB.clients.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.contact||"")}</td><td>${esc(c.phone||"")}</td><td>${esc(c.address||"")}</td>
+    <td><button class="btn sm bad" onclick="delRow('clients',${c.id})">حذف</button></td></tr>`).join("");
+  return `<div class="card"><h2>إضافة مؤسسة زبونة</h2>
+  <form onsubmit="addClient(event)"><div class="row">
+    <div><label>اسم المؤسسة *</label><input name="name" required></div>
+    <div><label>الشخص المتصل به</label><input name="contact"></div>
+    <div><label>الهاتف / واتساب</label><input name="phone"></div>
+    <div><label>العنوان</label><input name="address"></div>
+    <div><label>الجهة (Région) — تخرج في الأتاشمو</label><input name="region" placeholder="Région d'Alger"></div>
+    <div><label>الوكالة (Agence) — تخرج في الأتاشمو</label><input name="agency" placeholder="Agence commerciale Baraki"></div>
+  </div><button class="btn">+ إضافة</button></form></div>
+  <div class="card"><h2>المؤسسات (${DB.clients.length})</h2>
+  ${DB.clients.length? `<table><tr><th>المؤسسة</th><th>المتصل</th><th>الهاتف</th><th>العنوان</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد مؤسسات بعد.</div>`}</div>`;
+}
+function addClient(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.clients.push({id:uid("client"), name:f.get("name"), contact:f.get("contact"), phone:f.get("phone"), address:f.get("address"), region:f.get("region"), agency:f.get("agency")});
+  saveDB(); render(); }
+
+function vTeams(){
+  const rows = DB.teams.map(t=>`<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.leader||"")}</td><td>${esc(t.specialty||"")}</td><td>${esc(t.whatsapp||"")}</td>
+    <td><button class="btn sm bad" onclick="delRow('teams',${t.id})">حذف</button></td></tr>`).join("");
+  const presets = ["Équipe Réfection Électricité","Équipe Dépannage Électricité","Équipe Dépannage Gaz","Équipe Soudeur Gaz","Divisionnaire","Équipe de Terrassement (حفر وأشغال)"];
+  return `<div class="card"><h2>إضافة فرقة تدخل</h2>
+  <p class="mut">فرق جاهزة — انقر اسمًا ليُملأ في الحقل: ${presets.map(p=>`<button type="button" class="btn sm ghost" onclick="document.querySelector('input[name=name]').value='${p.replace(/'/g,"")}'">${p}</button>`).join(" ")}</p>
+  <form onsubmit="addTeam(event)"><div class="row">
+    <div><label>اسم الفرقة *</label><input name="name" required placeholder="مثال: فرقة الغاز 1"></div>
+    <div><label>رئيس الفرقة</label><input name="leader"></div>
+    <div><label>التخصص</label><select name="specialty"><option>غاز</option><option>كهرباء</option><option>غاز وكهرباء</option></select></div>
+    <div><label>واتساب الفرقة (بصيغة دولية) *</label><input name="whatsapp" required placeholder="213xxxxxxxxx"></div>
+  </div><button class="btn">+ إضافة</button></form></div>
+  <div class="card"><h2>الفرق (${DB.teams.length})</h2>
+  ${DB.teams.length? `<table><tr><th>الفرقة</th><th>الرئيس</th><th>التخصص</th><th>واتساب</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فرق بعد.</div>`}</div>`;
+}
+function addTeam(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.teams.push({id:uid("team"), name:f.get("name"), leader:f.get("leader"), specialty:f.get("specialty"), whatsapp:String(f.get("whatsapp")).replace(/\D/g,"")});
+  saveDB(); render(); }
+
+function vContracts(){
+  const cards = DB.contracts.map(c=>{
+    const lines = c.lines.map((l,ix)=>`<tr><td>${(l.section||"MEO")==="FOUR"? "B — Fourniture":"A — Mise en œuvre"}</td><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)} دج</td>
+      <td><button class="btn sm bad" onclick="delContractLine(${c.id},${ix})">حذف</button></td></tr>`).join("");
+    return `<div class="card"><h2>📄 ${esc(c.ref)} — ${esc(c.title)}</h2>
+      <div class="kv mb"><div>المؤسسة: <b>${esc(clientName(c.client_id))}</b></div><div>من: <b>${esc(c.start||"—")}</b> إلى: <b>${esc(c.end||"—")}</b></div></div>
+      <table><tr><th>القسم</th><th>الرمز</th><th>التعيين (الخدمة)</th><th>الوحدة</th><th>السعر الوحدوي</th><th></th></tr>${lines||'<tr><td colspan="5" class="mut">لا توجد بنود أسعار بعد.</td></tr>'}</table>
+      <form class="mt" onsubmit="addContractLine(event,${c.id})"><div class="row">
+        <div><label>القسم</label><select name="section"><option value="MEO">A — Mise en œuvre (أشغال)</option><option value="FOUR">B — Fourniture (توريدات)</option></select></div>
+        <div><label>الرمز</label><input name="code" placeholder="1.01"></div>
+        <div><label>التعيين *</label><input name="designation" required placeholder="مثال: تركيب أنبوب غاز DN32"></div>
+        <div><label>الوحدة</label><input name="unit" placeholder="م / وحدة / يوم"></div>
+        <div><label>السعر الوحدوي (دج) *</label><input name="price" type="number" step="0.01" required></div>
+      </div><button class="btn sm blue">+ إضافة بند سعر</button>
+      <button class="btn sm bad" type="button" onclick="delRow('contracts',${c.id})">حذف العقد</button></form>
+      <div class="mt" style="background:#f7fafc;border:1px dashed #b9c9da;border-radius:10px;padding:10px 12px">
+        <b>📁 وثائق العقد (${(c.docs||[]).length})</b>
+        <span class="mut"> — الوثائق اللازمة للعقد المبرم: العقد الممضى، دفتر الشروط، الاتفاقية الإطارية، أوامر الخدمة، محاضر الاستلام…</span>
+        ${(c.docs||[]).map((d,ix)=>`<div class="row" style="margin-top:6px"><span class="grow">📄 ${esc(d.name)} <span class="mut">(${Math.max(1,Math.round((d.size||0)/1024))} Ko · ${esc(d.date||"")})</span></span><a class="btn sm blue" href="${d.data}" download="${esc(d.name)}">فتح / تحميل</a><button class="btn sm bad" type="button" onclick="delContractDoc(${c.id},${ix})">حذف</button></div>`).join("")}
+        <div class="mt"><label class="btn sm">+ إضافة وثيقة (PDF أو صورة)<input type="file" accept=".pdf,image/*" style="display:none" onchange="addContractDoc(${c.id}, this)"></label>
+        <span class="mut">حدّ أقصى ~1.5MB للوثيقة في هذه النسخة (التخزين المحلي).</span></div>
+      </div>
+    </div>`;}).join("");
+  const clientOpts = DB.clients.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  return `<div class="card"><h2>إضافة عقد</h2>
+  <form onsubmit="addContract(event)"><div class="row">
+    <div><label>المؤسسة *</label><select name="client_id" required>${clientOpts}</select></div>
+    <div><label>مرجع العقد *</label><input name="ref" required placeholder="مثال: عقد 05/2026"></div>
+    <div><label>عنوان العقد *</label><input name="title" required placeholder="صيانة وتركيب شبكات الغاز والكهرباء"></div>
+    <div><label>تاريخ البداية</label><input name="start" type="date"></div>
+    <div><label>تاريخ النهاية</label><input name="end" type="date"></div>
+  </div><button class="btn">+ إضافة العقد</button></form>
+  ${DB.clients.length? "" : '<p class="mut mt">أضف مؤسسة أولاً من تبويب «المؤسسات».</p>'}</div>${cards}`;
+}
+function addContract(e){ e.preventDefault(); const f=new FormData(e.target);
+  DB.contracts.push({id:uid("contract"), client_id:+f.get("client_id"), ref:f.get("ref"), title:f.get("title"), start:f.get("start"), end:f.get("end"), lines:[]});
+  saveDB(); render(); }
+function addContractLine(e,cid){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts,cid);
+  c.lines.push({section:f.get("section")||"MEO", code:f.get("code"), designation:f.get("designation"), unit:f.get("unit"), price:+f.get("price")});
+  saveDB(); render(); }
+function delContractLine(cid,ix){ const c=byId(DB.contracts,cid); c.lines.splice(ix,1); saveDB(); render(); }
+function delRow(kind,id){ if(!confirm("تأكيد الحذف؟")) return; DB[kind]=DB[kind].filter(x=>x.id!==id); saveDB(); render(); }
+
+/* ============ Interventions ============ */
+let OPEN_IV = null;
+function vInterventions(){
+  const contractOpts = DB.contracts.map(c=>`<option value="${c.id}">${esc(c.ref)} — ${esc(clientName(c.client_id))}</option>`).join("");
+  const teamOpts = DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
+  const rows = [...DB.interventions].reverse().map(i=>`
+    <tr><td><b>${esc(i.ref)}</b></td><td>${esc(i.title)}${i.workcard && (i.workcard.date_start || i.workcard.workers) ? `<br><span class="muted">🗂 بطاقة العملية: ${esc(i.workcard.date_start||"—")} ← ${esc(i.workcard.date_end||"—")} · العمال: ${esc(i.workcard.workers||"—")}</span>` : ""}</td><td>${esc(clientName(i.client_id))}</td><td>${esc(teamName(i.team_id))}</td>
+    <td>${esc(i.date_asked||"")}</td><td>${badge(i.status)}</td><td>${fmt(intervTotal(i,"qty_done"))} دج</td>
+    <td style="white-space:nowrap"><button class="btn sm" onclick="openInterv(${i.id})">📂 فتح الملف</button> <button class="btn sm alt" onclick="printFiche(${i.id})">🖨 بطاقة التدخل</button></td></tr>`).join("");
+  let detail = "";
+  if(OPEN_IV){ const iv = byId(DB.interventions, OPEN_IV); if(iv) detail = vIntervDetail(iv); }
+  return `<div class="card"><h2>فتح تدخل جديد</h2>
+  <form onsubmit="addInterv(event)">
+  <div style="background:#eef4fb;border:1px solid #c9dcf2;border-radius:10px;padding:10px 12px;margin-bottom:12px">
+    <b>📞 بطاقة الاستقبال — معلومات المتصل (الطلب الوارد)</b>
+    <div class="row" style="margin-top:8px">
+      <div><label>اسم المتصل *</label><input name="caller_name" required placeholder="اسم الشخص أو المسؤول اللي اتصل"></div>
+      <div><label>رقم الهاتف *</label><input name="caller_phone" required placeholder="06 XX XX XX XX"></div>
+      <div><label>جهة الطلب (المتصل)</label><select name="caller_type">
+        <optgroup label="مديريات التوزيع — سونلغاز">
+          <option>سونلغاز التوزيع — مديرية جسر قسنطينة</option><option>سونلغاز التوزيع — مديرية الحراش</option>
+          <option>سونلغاز التوزيع — مديرية سيدي عبد الله</option><option>سونلغاز التوزيع — مديرية الدار البيضاء</option>
+          <option>سونلغاز التوزيع — مديرية بولوغين</option><option>سونلغاز التوزيع — مديرية بلوزداد</option>
+        </optgroup>
+        <optgroup label="وكالات تجارية — تابعة لمديرية جسر قسنطينة">
+          <option>سونلغاز — وكالة تجارية براقي</option><option>سونلغاز — وكالة تجارية سيدي موسى</option>
+          <option>سونلغاز — وكالة تجارية جسر قسنطينة</option><option>سونلغاز — وكالة تجارية عين النعجة</option>
+        </optgroup>
+        <optgroup label="أخرى">
+          <option>مؤسسة عمومية</option><option>مؤسسة خاصة</option><option>زبون خاص / فرد</option><option>أخرى</option>
+        </optgroup>
+      </select></div>
+    </div>
+  </div>
+  <div class="row">
+    <div><label>العقد *</label><select name="contract_id" required>${contractOpts}</select></div>
+    <div><label>الفرقة المكلفة</label><select name="team_id"><option value="">— لاحقاً —</option>${teamOpts}</select></div>
+    <div><label>عنوان التدخل *</label><input name="title" required placeholder="مثال: إصلاح تسرب غاز — حي ..."></div>
+    <div><label>نوع الخدمة</label><select name="service_type">
+      <option>ديباناج كهرباء (تصليح)</option><option>ديباناج غاز (تصليح)</option><option>تركيب جديد</option>
+      <option>صيانة دورية</option><option>ربط جديد</option><option>أخرى</option></select></div>
+    <div><label>الموقع / العنوان</label><input name="site"></div>
+    <div><label>تاريخ الطلب</label><input name="date_asked" type="date" value="${today()}"></div>
+    <div><label>رقم التذكرة (Ticket)</label><input name="ticket" placeholder="2864842"></div>
+    <div><label>أمر الخدمة (Ordre de service N°)</label><input name="os_no"></div>
+  </div><button class="btn">+ فتح التدخل</button></form>
+  ${DB.contracts.length? "" : '<p class="mut mt">يلزم عقد أولاً (تبويب «العقود») — بنود الأتاشمو تُنسخ من أسعار العقد.</p>'}</div>
+  <div class="card"><h2>التدخلات (${DB.interventions.length})</h2>
+  ${DB.interventions.length? `<table><tr><th>المرجع</th><th>التدخل</th><th>المؤسسة</th><th>الفرقة</th><th>تاريخ الطلب</th><th>الحالة</th><th>الأتاشمو</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد تدخلات بعد.</div>`}</div>
+  ${detail}`;
+}
+function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts, +f.get("contract_id"));
+  const id = uid("interv");
+  DB.interventions.push({ id, ref:"INT-"+String(id).padStart(4,"0"), contract_id:c.id, client_id:c.client_id,
+    team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
+    caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:f.get("caller_type")||"",
+    service_type:f.get("service_type")||"",
+    ticket:f.get("ticket")||"", os_no:f.get("os_no")||"",
+    status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
+    workcard:null, controller:null, invoice_id:null });
+  OPEN_IV = id; saveDB(); render(); }
+
+function linesTable(iv, editable){
+  function secRows(section, label){
+    const ls = iv.lines.map((l,ix)=>({l,ix})).filter(x=>(x.l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(({l,ix})=>`<tr>
+      <td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td>
+      <td>${editable? `<input type="number" step="0.01" min="0" value="${l.qty_planned}" style="width:90px" onchange="setQty(${iv.id},${ix},'qty_planned',this.value)">` : fmt(l.qty_planned)}</td>
+      <td>${editable? `<input type="number" step="0.01" min="0" value="${l.qty_done}" style="width:90px" onchange="setQty(${iv.id},${ix},'qty_done',this.value)">` : fmt(l.qty_done)}</td>
+      <td><b>${fmt((+l.price)*(+l.qty_done))}</b></td>${editable? `<td><button class="btn sm bad" type="button" onclick="delIvLine(${iv.id},${ix})">حذف</button></td>` : ""}</tr>`).join("");
+    const sub = sectionSum(iv.lines, section, "qty_done");
+    return `<tr><td colspan="7" style="background:#eef2f7"><b>${label}</b></td></tr>${rows}
+      <tr><td colspan="6">مجموع ${label}</td><td><b>${fmt(sub)} دج</b></td></tr>`;
+  }
+  const four = sectionSum(iv.lines,"FOUR","qty_done");
+  return `<table><tr><th>الرمز</th><th>التعيين</th><th>الوحدة</th><th>السعر (دج)</th><th>كمية مخططة</th><th>كمية منجزة</th><th>المبلغ (دج)</th>${editable? "<th></th>":""}</tr>
+  ${secRows("MEO","A — Mise en œuvre (الأشغال)")}
+  ${secRows("FOUR","B — Fourniture (التوريدات)")}
+  ${four? `<tr><td colspan="6">توريدات +15%</td><td><b>${fmt(four*1.15)} دج</b></td></tr>`:""}
+  <tr><td colspan="6"><b>مجموع الأتاشمو HT (على المنجز)</b></td><td><b>${fmt(intervTotal(iv,"qty_done"))} دج</b></td></tr></table>`;
+}
+function setQty(ivid, ix, field, v){ const iv=byId(DB.interventions, ivid); iv.lines[ix][field]=+v||0; saveDB(); render(); }
+function setStatus(ivid, st){ const iv=byId(DB.interventions, ivid); iv.status=st; saveDB(); render(); }
+
+function vIntervDetail(iv){
+  const c = byId(DB.contracts, iv.contract_id);
+  const editable = !["validated","invoiced"].includes(iv.status);
+  const team = byId(DB.teams, iv.team_id);
+  let actions = "";
+  if(iv.status==="new" && team) actions += `<button class="btn amber" onclick="dispatchWA(${iv.id})">📲 إرسال الأتاشمو للفرقة (واتساب)</button>`;
+  if(iv.status==="dispatched") actions += `<button class="btn blue" onclick="setStatus(${iv.id},'in_progress')">بدء الإنجاز</button>`;
+  if(iv.status==="in_progress" || iv.status==="returned") actions += `<button class="btn ok" onclick="saveWorkcard(${iv.id})">حفظ بطاقة العملية وإرسالها للمراقب</button>`;
+  if(iv.status==="validated" && !iv.invoice_id) actions += `<button class="btn amber" onclick="makeInvoice(${iv.id})">🧾 إنشاء فاتورة مطابقة</button>`;
+  actions += `<button class="btn ghost" onclick="printFiche(${iv.id})">🗂 طباعة بطاقة التدخل</button>`;
+  actions += `<button class="btn ghost" onclick="printAttachement(${iv.id})">📋 طباعة الأتاشمو</button>`;
+  if(iv.invoice_id) actions += `<button class="btn ghost" onclick="VIEW='invoices'; render()">عرض الفاتورة</button>`;
+  const wc = iv.workcard || {};
+  return `<div class="card" id="ivDetail"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
+    <div class="kv mb">
+      <div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div>
+      <div>العقد: <b>${esc(c? c.ref : "—")}</b></div>
+      <div>الفرقة: <b>${esc(teamName(iv.team_id))}</b></div>
+      <div>الموقع: <b>${esc(iv.site||"—")}</b></div>
+      <div>تاريخ الطلب: <b>${esc(iv.date_asked||"—")}</b></div>
+      <div>المتصل: <b>${esc(iv.caller_name||"—")}</b></div>
+      <div>هاتف المتصل: <b>${esc(iv.caller_phone||"—")}</b></div>
+      <div>جهة الطلب: <b>${esc(iv.caller_type||"—")}</b></div>
+      <div>التذكرة: <b>${esc(iv.ticket||"—")}</b></div>
+      <div>نوع الخدمة: <b>${esc(iv.service_type||"—")}</b></div>
+    </div>
+    <h2>الأتاشمو — بنود الأسعار الوحدوية</h2>
+    ${editable && c? `<div class="row mb" style="background:#eef4fb;border:1px solid #c9dcf2;border-radius:10px;padding:10px 12px">
+      <div class="grow"><label>نوع الشغل (من جدول أسعار العقد — السعر يطلع آليًا، حدّد غير الكمية)</label>
+      <select id="bordSel">${c.lines.map((l,ix)=>`<option value="${ix}">${esc(l.code||"")} ${esc(l.designation)} — ${fmt(l.price)} دج / ${esc(l.unit)}</option>`).join("")}</select></div>
+      <button class="btn blue" type="button" onclick="addLineFromBordereau(${iv.id})">+ إضافة الشغل</button>
+    </div>` : ""}
+    ${linesTable(iv, editable)}
+    <div class="card" style="background:#f7fafc"><h2>🗂 بطاقة التدخل — استمارة التعبئة (منها تتولد الأتاشمو والفاتورة)</h2>
+      <div class="row">
+        <div><label>تاريخ بداية الأشغال</label><input type="date" id="wc_start" value="${esc(wc.date_start||"")}"></div>
+        <div><label>تاريخ نهاية الأشغال</label><input type="date" id="wc_end" value="${esc(wc.date_end||"")}"></div>
+        <div><label>اسم المتدخل (المسؤول على التدخل)</label><input id="wc_interv" value="${esc(wc.intervenant_name||"")}" placeholder="الاسم"></div>
+        <div><label>رقم المتدخل (هاتف)</label><input id="wc_interv_phone" value="${esc(wc.intervenant_phone||"")}" placeholder="06 XX XX XX XX"></div>
+        <div><label>العمال المشاركون</label><input id="wc_workers" value="${esc(wc.workers||"")}" placeholder="الأسماء"></div>
+      </div>
+      <div class="row">
+        <div><label>وصف الأشغال المنجزة</label><textarea id="wc_desc">${esc(wc.description||"")}</textarea></div>
+        <div><label>المواد المستعملة</label><textarea id="wc_mat">${esc(wc.materials||"")}</textarea></div>
+      </div>
+      ${iv.controller? `<p class="mut">قرار المراقب: <b>${iv.controller.decision==="ok"? "✅ قبول" : "↩ إرجاع"}</b> — ${esc(iv.controller.by||"")} (${esc(iv.controller.date||"")}) ${iv.controller.note? " — "+esc(iv.controller.note) : ""}</p>` : ""}
+    </div>
+    <div class="flex mt">${actions}
+      <button class="btn ghost" onclick="OPEN_IV=null; render()">إغلاق</button>
+    </div></div>`;
+}
+function saveWorkcard(ivid){
+  const iv = byId(DB.interventions, ivid);
+  iv.workcard = { date_start:document.getElementById("wc_start").value, date_end:document.getElementById("wc_end").value,
+    intervenant_name:(document.getElementById("wc_interv")||{}).value||"", intervenant_phone:(document.getElementById("wc_interv_phone")||{}).value||"",
+    workers:document.getElementById("wc_workers").value, description:document.getElementById("wc_desc").value,
+    materials:document.getElementById("wc_mat").value };
+  iv.status = "at_controller"; iv.sent_controller_at = today(); saveDB(); render();
+  alert("تم حفظ بطاقة العملية — التدخل الآن عند المراقب للتحقق.");
+}
+function dispatchWA(ivid){
+  const iv = byId(DB.interventions, ivid); const team = byId(DB.teams, iv.team_id);
+  if(!team || !team.whatsapp){ alert("الفرقة بلا رقم واتساب."); return; }
+  const lines = iv.lines.filter(l=>(+l.qty_planned)>0).map(l=>`• ${l.designation} — كمية مخططة: ${l.qty_planned} ${l.unit}`).join("\n");
+  const msg = `🔧 GasElac — مهمة تدخل جديدة\nالمرجع: ${iv.ref}\nالتدخل: ${iv.title}\nالمؤسسة: ${clientName(iv.client_id)}\nالموقع: ${iv.site||"—"}\nتاريخ الطلب: ${iv.date_asked||"—"}\n\nبنود الأتاشمو:\n${lines||"• (تُحدد الكميات في الموقع)"}\n\nعند إتمام الأشغال، املؤوا بطاقة العملية وأرجعوها للمكتب.`;
+  window.open("https://wa.me/"+team.whatsapp+"?text="+encodeURIComponent(msg), "_blank");
+  iv.status = "dispatched"; saveDB(); render();
+}
+
+/* ============ Controller ============ */
+function vController(){
+  const queue = DB.interventions.filter(i=>i.status==="at_controller");
+  const cards = queue.map(iv=>`<div class="card"><h2>${esc(iv.ref)} — ${esc(iv.title)} ${badge(iv.status)}</h2>
+    <div class="kv mb"><div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div><div>الفرقة: <b>${esc(teamName(iv.team_id))}</b></div>
+    <div>قيمة الأتاشمو: <b>${fmt(intervTotal(iv,"qty_done"))} دج</b></div></div>
+    ${linesTable(iv, false)}
+    ${iv.workcard? `<p class="mt mut">بطاقة العملية: من ${esc(iv.workcard.date_start||"—")} إلى ${esc(iv.workcard.date_end||"—")} — العمال: ${esc(iv.workcard.workers||"—")}<br>${esc(iv.workcard.description||"")}</p>`:""}
+    <div class="row mt"><div><label>اسم المراقب</label><input id="ctrl_by_${iv.id}"></div>
+    <div><label>ملاحظة</label><input id="ctrl_note_${iv.id}"></div></div>
+    <div class="flex"><button class="btn ok" onclick="ctrlDecision(${iv.id},true)">✅ تحقق — الأتاشمو مطابق</button>
+    <button class="btn bad" onclick="ctrlDecision(${iv.id},false)">↩ إرجاع للفرقة</button></div></div>`).join("");
+  return cards || `<div class="card"><div class="empty">لا توجد تدخلات في انتظار تحقق المراقب.</div></div>`;
+}
+function ctrlDecision(ivid, ok){
+  const iv = byId(DB.interventions, ivid);
+  iv.controller = { decision: ok? "ok":"return", by: document.getElementById("ctrl_by_"+ivid).value,
+    note: document.getElementById("ctrl_note_"+ivid).value, date: today() };
+  iv.status = ok? "validated" : "returned"; if(ok) iv.validated_at = today(); saveDB(); render();
+}
+
+/* ============ Invoices ============ */
+function makeInvoice(ivid){
+  const iv = byId(DB.interventions, ivid);
+  const id = uid("invoice");
+  const lines = iv.lines.filter(l=>(+l.qty_done)>0).map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty:+l.qty_done}));
+  const meo = sectionSum(iv.lines,"MEO","qty_done");
+  const four = sectionSum(iv.lines,"FOUR","qty_done");
+  const ht = Math.round((meo + four*1.15)*100)/100;
+  const tva = Math.round(ht*0.19*100)/100;
+  DB.invoices.push({ id, number:String(id).padStart(3,"0")+"/"+new Date().getFullYear(),
+    intervention_id: iv.id, client_id: iv.client_id, date: today(), lines,
+    meo_ht: meo, four_ht: four, four_markup: Math.round(four*1.15*100)/100,
+    total_ht: ht, tva_rate: 19, total_tva: tva, total_ttc: ht+tva, status:"صادرة" });
+  iv.invoice_id = id; iv.status = "invoiced"; saveDB(); VIEW="invoices"; render();
+}
+function vInvoices(){
+  const rows = [...DB.invoices].reverse().map(f=>{ const iv=byId(DB.interventions, f.intervention_id);
+    return `<tr><td><b>${esc(f.number)}</b></td><td>${esc(f.date)}</td><td>${esc(clientName(f.client_id))}</td>
+    <td>${esc(iv? iv.ref : "")}</td><td>${fmt(f.total_ht)}</td><td>${fmt(f.total_tva)}</td><td><b>${fmt(f.total_ttc)}</b></td>
+    <td><button class="btn sm" onclick="printInvoice(${f.id})">🖨 طباعة</button></td></tr>`;}).join("");
+  return `<div class="card"><h2>الفواتير المطابقة (${DB.invoices.length})</h2>
+  ${DB.invoices.length? `<table><tr><th>الرقم</th><th>التاريخ</th><th>المؤسسة</th><th>التدخل</th><th>HT</th><th>TVA 19%</th><th>TTC (دج)</th><th></th></tr>${rows}</table>`:`<div class="empty">لا توجد فواتير بعد — تُنشأ من تدخل «متحقق منه».</div>`}</div>`;
+}
+
+/* ============ Print documents ============ */
+function docHead(title){
+  return `<div class="doc"><div class="doc-head"><img src="logo-256.png"><div>
+  <h1>GasElac — غاز إيلاك</h1><p>صيانة وتركيب شبكات الغاز والكهرباء للمؤسسات</p></div>
+  <div style="flex:1"></div><div><b>${title}</b></div></div>`;
+}
+function printDoc(html){
+  const w = window.open("", "_blank");
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>GasElac</title>
+  <style>body{font-family:'Segoe UI',Tahoma,Arial; color:#16283c; padding:24px} table{width:100%; border-collapse:collapse; font-size:14px}
+  th,td{border:1px solid #b9c6d4; padding:8px; text-align:right} th{background:#eef2f7}
+  .doc-head{display:flex; align-items:center; gap:14px; border-bottom:3px solid #f5a623; padding-bottom:10px; margin-bottom:14px}
+  .doc-head img{width:64px; height:64px} h1{font-size:21px; color:#0a2540; margin:0} .tot{font-size:16px; font-weight:800; color:#0a2540}
+  .kv{display:grid; grid-template-columns:1fr 1fr; gap:6px 22px; font-size:14px; margin-bottom:12px}</style></head>
+  <body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+function attachementRows(iv){
+  return iv.lines.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td>
+  <td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+}
+function printAttachement(ivid){
+  const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); const co = DB.company || {};
+  const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
+  const ht = Math.round((meo + four*1.15)*100)/100, tva = Math.round(ht*0.19*100)/100;
+  const secTable = (section, label)=>{
+    const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    return `<p style="color:#00539B; font-size:15px; margin:14px 0 6px"><b>${label}</b></p><table><tr><th style="background:#00539B; color:#fff; border-color:#00539B">Article</th><th style="background:#00539B; color:#fff; border-color:#00539B">Description</th><th style="background:#00539B; color:#fff; border-color:#00539B">UN</th><th style="background:#00539B; color:#fff; border-color:#00539B">P.UN</th><th style="background:#00539B; color:#fff; border-color:#00539B">Qtité</th><th style="background:#00539B; color:#fff; border-color:#00539B">Montant</th></tr>${rows}
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
+  };
+  const cl = byId(DB.clients, iv.client_id) || {};
+  const dfr = s => { const m = String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/); return m? m[3]+"/"+m[2]+"/"+m[1] : (s||""); };
+  printDoc(`<div dir="ltr">
+  <div style="text-align:center; border-bottom:3px solid #00539B; padding-bottom:8px; margin-bottom:10px; color:#00539B">
+    <div style="font-size:18px"><b>الشركة الجزائرية للكهرباء والغاز — التوزيع</b></div>
+    <div style="font-size:15px"><b>Société Algérienne de l'Électricité et du Gaz — Distribution</b></div>
+    <div style="color:#16283c">${esc(cl.region||"")}</div>
+    <div style="font-size:16px"><b>${esc(cl.name||"")}</b></div>
+    <div style="color:#16283c">${esc(cl.agency||"")}</div>
+  </div>
+  <div style="text-align:right">Alger le <b>${dfr((iv.workcard||{}).date_end || iv.date_asked)}</b></div>
+  <div style="text-align:center; font-size:19px; color:#00539B; margin:6px 0 4px"><b><u>ATTACHEMENT N°</u></b> <span style="color:#16283c">............</span></div>
+  <div class="kv" style="direction:ltr; text-align:left; margin-top:10px">
+    <div>Entreprise: <b>${esc(co.name||"")}</b></div>
+    <div>REF marché à commande (dépannage): <b>${esc(c? c.ref:"—")}</b></div>
+    <div>Référence procédure: <b>${esc(c? (c.procedure_ref||"—"):"—")}</b></div>
+    <div>L'affaire: <b>${esc(iv.title)}</b></div>
+    <div>Ticket: <b>${esc(iv.ticket||"—")}</b></div>
+    <div>Ordre de service N°: <b>${esc(iv.os_no||"—")}</b></div>
+  </div>
+  ${secTable("MEO","A- Mise en œuvre")}
+  ${secTable("FOUR","B- Fourniture")}
+  <table style="margin-top:12px; width:50%; margin-left:auto; border:2px solid #00539B">
+    <tr><td style="border-color:#00539B"><b>MONTANT HT</b></td><td style="border-color:#00539B"><b>${fmt(ht)}</b></td></tr>
+    <tr><td style="border-color:#00539B">TVA 19%</td><td style="border-color:#00539B">${fmt(tva)}</td></tr>
+    <tr><td style="border-color:#00539B; background:#e8f1fa"><b>TOTAL TTC</b></td><td style="border-color:#00539B; background:#e8f1fa"><b>${fmt(ht+tva)}</b></td></tr>
+  </table>
+  <table style="margin-top:30px; border:none"><tr style="border:none">
+    <td style="border:none; text-align:center"><b>Directeur d'agence</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Contrôleur</b><br>${esc(iv.controller? (iv.controller.by||"") : "")}<br>........................</td>
+    <td style="border:none; text-align:center"><b>L'entreprise</b><br><br>........................</td>
+  </tr></table></div>`);
+}
+function printInvoice(fid){
+  const f = byId(DB.invoices, fid); const iv = byId(DB.interventions, f.intervention_id); const co = DB.company || {};
+  const cl = byId(DB.clients, f.client_id);
+  const secTable = (section, label)=>{
+    const ls = (f.lines||[]).filter(l=>(l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty)}</td><td>${fmt(l.price*l.qty)}</td></tr>`).join("");
+    return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? (f.meo_ht||0) : (f.four_markup||0))}</b></td></tr></table>`;
+  };
+  printDoc(`<div dir="ltr">
+  <div class="doc-head"><img src="logo-256.png"><div>
+  <h1>${esc(co.name||"ZIAMA GROUP")}</h1>
+  <p>Capital social: ${esc(co.capital||"")} — ${esc(co.address||"")}<br>
+  RC: ${esc(co.rc||"")} · NIF: ${esc(co.nif||"")} · NIS: ${esc(co.nis||"")} · AI: ${esc(co.ai||"")}<br>
+  RIB: ${esc(co.rib||"")} · Tél/Fax: ${esc(co.tel||"")} · Mob: ${esc(co.mob||"")} · ${esc(co.email||"")}</p></div></div>
+  <div class="kv" style="direction:ltr; text-align:left">
+    <div>Client: <b>${esc(cl? cl.name:"")}</b></div>
+    <div>Adresse: <b>${esc(cl? (cl.address||""):"")}</b></div>
+    <div>${esc(cl? (cl.ids||""):"")}</div>
+    <div>Objet: <b>${esc(iv? iv.title:"")}</b></div>
+  </div>
+  <h2 style="text-align:center; color:#0a2540">FACTURE ${esc(f.number)} — ${esc(f.date)}</h2>
+  ${secTable("MEO","A- MISE EN ŒUVRE")}
+  ${secTable("FOUR","B- FOURNITURE")}
+  <table style="margin-top:12px; width:50%; margin-left:auto">
+    <tr><td><b>MONTANT HT</b></td><td><b>${fmt(f.total_ht)}</b></td></tr>
+    <tr><td>TVA 19%</td><td>${fmt(f.total_tva)}</td></tr>
+    <tr><td><b>TOTAL TTC</b></td><td><b>${fmt(f.total_ttc)}</b></td></tr>
+  </table>
+  <p style="margin-top:16px">Arrêtée la présente facture à la somme de: <b>${esc(moneyWords(f.total_ttc))}</b></p>
+  <p>Facture conforme à l'attachement vérifié par le contrôleur le ${esc(iv && iv.controller? iv.controller.date : "")}.</p></div>`);
+}
+
+function openInterv(id){ OPEN_IV = id; render(); setTimeout(()=>{ const el = document.getElementById("ivDetail"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); }, 60); }
+/* ============ Cartes d'intervention (بطاقات التدخل) ============ */
+function vCards(){
+  const list = DB.interventions.slice().sort((a,b)=> (b.date_asked||"").localeCompare(a.date_asked||""));
+  return `<div class="card"><h3>🗂 سجل بطاقات التدخل (${list.length})</h3>
+  <p class="muted">كل تدخل عندو بطاقة تدخل رسمية: تسجل فيها تفاصيل العمل المنجز في الميدان (التواريخ، العمال، وصف الأشغال، المواد المستعملة) — هي الوثيقة اللي تبنى عليها الأتاشمو عند المراقب.</p>
+  ${list.length? "" : '<p class="muted">لا توجد بطاقات بعد — أنشئ أول تدخل من صفحة «التدخلات».</p>'}
+  ${list.map(iv=>{ const w = iv.workcard||{}; return `<div class="row">
+    <div class="grow"><b>${esc(iv.ref)}</b> — ${esc(iv.title)}<br>
+    <span class="muted">${esc(clientName(iv.client_id))} · ${esc(iv.site||"")} · طلب: ${esc(iv.date_asked||"—")} · تذكرة: ${esc(iv.ticket||"—")}</span><br>
+    <span class="muted">📞 المتصل: ${esc(iv.caller_name||"—")} · ${esc(iv.caller_phone||"")} · ${esc(iv.caller_type||"")}</span><br>
+    <span class="muted">التنفيذ: ${esc(w.date_start||"—")} ← ${esc(w.date_end||"—")} · العمال: ${esc(w.workers||"—")}</span></div>
+    <span class="badge b-${iv.status}">${STATUS[iv.status]}</span>
+    <button class="btn sm" onclick="openInterv(${iv.id})">✏ تعبئة البطاقة</button>
+    <button class="btn sm alt" onclick="printFiche(${iv.id})">🖨 بطاقة التدخل</button>
+  </div>`; }).join("")}
+  </div>`;
+}
+function printFiche(ivid){
+  const iv = byId(DB.interventions, ivid); const co = DB.company||{}; const w = iv.workcard||{};
+  const t = byId(DB.teams, iv.team_id);
+  const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
+  const ht = Math.round((meo + four*1.15)*100)/100;
+  const secTable = (section, label)=>{
+    const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
+  };
+  printDoc(`<div dir="ltr">
+  <div class="doc-head"><img src="logo-256.png"><div>
+  <h1>${esc(co.name||"ZIAMA GAZ")}</h1><p>${esc(co.address||"")} · ${esc(co.email||"")}</p></div>
+  <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>بطاقة تدخل<br><b>${esc(iv.ref)}</b></div></div>
+  <div class="kv" style="direction:ltr; text-align:left">
+    <div>Numéro (الرقم): <b>${esc(iv.ref)}</b></div>
+    <div>Nom / Intervention (الاسم): <b>${esc(iv.title)}</b></div>
+    <div>Client: <b>${esc(clientName(iv.client_id))}</b></div>
+    <div>Demandeur (المتصل): <b>${esc(iv.caller_name||"—")}</b></div>
+    <div>Téléphone du demandeur (رقم المتصل): <b>${esc(iv.caller_phone||"—")}</b></div>
+    <div>Type du demandeur: <b>${esc(iv.caller_type||"—")}</b></div>
+    <div>Type de service (نوع الخدمة): <b>${esc(iv.service_type||"—")}</b></div>
+    <div>Lieu (المكان): <b>${esc(iv.site||"")}</b></div>
+    <div>Intervenant (اسم المتدخل): <b>${esc(w.intervenant_name||"—")}</b></div>
+    <div>Téléphone de l'intervenant (رقم المتدخل): <b>${esc(w.intervenant_phone||"—")}</b></div>
+    <div>Date de la demande (تاريخ التدخل): <b>${esc(iv.date_asked||"")}</b></div>
+    <div>Début des travaux (بداية الشغل): <b>${esc(w.date_start||"")}</b></div>
+    <div>Fin des travaux (نهاية الشغل): <b>${esc(w.date_end||"")}</b></div>
+    <div>Numéro du ticket (رقم التيكي): <b>${esc(iv.ticket||"—")}</b></div>
+    <div>Ordre de service: <b>${esc(iv.os_no||"—")}</b></div>
+    <div>Équipe: <b>${esc(t? t.name : "—")}</b> · Intervenants: <b>${esc(w.workers||"")}</b></div>
+  </div>
+  <p><b>Description des travaux réalisés:</b></p><p>${esc(w.description||"")}</p>
+  <p><b>Matériel / fournitures utilisés:</b></p><p>${esc(w.materials||"")}</p>
+  ${secTable("MEO","A- Mise en œuvre")}
+  ${secTable("FOUR","B- Fourniture")}
+  <p style="text-align:right"><b>Total HT de l'intervention: ........................ DA</b></p>
+  <table style="margin-top:30px; border:none"><tr style="border:none">
+    <td style="border:none; text-align:center"><b>L'intervenant</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Le client</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Le contrôleur</b><br><br>........................</td>
+  </tr></table></div>`);
+}
+
+/* ============ Attachements (الأتاشمو والمطابقة) ============ */
+function ficheComplete(iv){
+  const miss = [];
+  if(!iv.caller_name) miss.push("اسم المتصل");
+  if(!iv.ticket) miss.push("رقم التيكي");
+  if(!iv.service_type) miss.push("نوع الخدمة");
+  const w = iv.workcard || {};
+  if(["done","at_controller","validated","invoiced"].includes(iv.status)){
+    if(!w.date_start) miss.push("تاريخ بداية الشغل");
+    if(!w.date_end) miss.push("تاريخ نهاية الشغل");
+    if(!w.intervenant_name) miss.push("اسم المتدخل");
+  }
+  return miss;
+}
+function vAttachements(){
+  const list = DB.interventions.slice().sort((a,b)=> (b.date_asked||"").localeCompare(a.date_asked||""));
+  const cards = list.map(iv=>{
+    const ht = intervTotal(iv, "qty_done");
+    const inv = iv.invoice_id? byId(DB.invoices, iv.invoice_id) : null;
+    const miss = ficheComplete(iv);
+    const invOk = !inv || Math.abs((+inv.total_ht) - ht) < 0.01;
+    const ok = miss.length === 0 && invOk;
+    return `<div class="card"><div class="row">
+      <div class="grow"><b>${esc(iv.ref)} — ${esc(iv.title)}</b> ${badge(iv.status)}<br>
+      <span class="mut">${esc(clientName(iv.client_id))} · أتاشمو HT: <b>${fmt(ht)} دج</b>${inv? ` · فاتورة ${esc(inv.number)}: <b>${fmt(inv.total_ht)} دج</b>` : " · لا فاتورة بعد"}</span><br>
+      ${ok? '<span class="pill ok">✅ مطابق — البطاقة ← الأتاشمو ← الفاتورة</span>' :
+        `<span class="pill warn">⚠️ ${miss.length? "معلومات ناقصة في البطاقة: " + miss.join("، ") : ""}${!invOk? " الفاتورة غير مطابقة للأتاشمو" : ""}</span>`}
+      </div>
+      <button class="btn sm blue" onclick="printAttachement(${iv.id})">🖨 الأتاشمو</button>
+      <button class="btn sm" onclick="OPEN_IV=${iv.id}; VIEW='interventions'; render()">فتح التدخل</button>
+    </div></div>`;
+  }).join("");
+  return `<div class="card"><h2>📋 الأتاشمو والمطابقة</h2>
+  <p class="mut">الأتاشمو يتولد مباشرة من بطاقة التدخل (نفس البنود والكميات)، والفاتورة تُبنى مطابقة للأتاشمو. أي نقص في البطاقة ولا اختلاف في المبالغ يظهر هنا كتنبيه.</p></div>
+  ${cards || '<div class="card"><div class="empty">لا توجد تدخلات بعد.</div></div>'}`;
+}
+
+/* ============ Marketing (مديرية التسويق) ============ */
+function vMarketing(){
+  return `<div class="card"><h2>📣 مديرية التسويق — ZIAMA GROUP</h2>
+  <p class="mut">روبوت التسويق مربوط بصفحة فيسبوك <b>ZIAMA GROUP GAZ-ELEC</b> (15,017 متابع) ويسوّق <b>كامل أشغال المؤسسة</b>: تصليحات الكهرباء (ترخيص نوع A)، الأسواق بالطلبية، الغاز والتركيبات، الصيانة الصناعية.</p>
+  <div class="kv">
+    <div>الصفحة: <b>ZIAMA GROUP GAZ-ELEC</b></div>
+    <div>الرابط: <b>facebook.com/people/ZIAMA-GROUP-GAZ-ELEC/61572036533839</b></div>
+    <div>الإيقاع: <b>3 منشورات / أسبوع (الاثنين · الأربعاء · السبت 09:00)</b></div>
+    <div>قاعدة النشر: <b>الروبوت يحضّر المسودة → موافقة مبدئية من المدير → نشر آلي في وقته</b></div>
+    <div>التكلفة: <b>0 دج</b> (إعلانات ممولة = قرار منفصل لكل مرة)</div>
+    <div>الهدف: <b>مؤسسات، مديريات سونلغاز، بلديات، صناعيون — B2B</b></div>
+  </div>
+  <h3>محاور المحتوى</h3>
+  <p>1) إنجازات ميدانية (تدخلات حقيقية من المنصة) · 2) التراخيص والاعتمادات (نوع A) · 3) الخدمات والقدرات (فرق، عتاد) · 4) الأسواق والصفقات · 5) التوظيف عند الحاجة.</p>
+  <p class="mut">المسودات توصل للمدير في واتساب للموافقة قبل النشر — نفس نظام منور ترافل.</p></div>`;
+}
+
+/* ============ Documents (الوثائق) ============ */
+let DOC_OPEN = null;
+function docSrc(d){ return d.url || d.data || ""; }
+function vDocuments(){
+  const list = (DB.documents||[]).slice().sort((a,b)=> (b.date||"").localeCompare(a.date||""));
+  const cats = ["عقد","دفتر شروط","أتاشمو","فاتورة","محضر","مراسلة","أخرى"];
+  return `<div class="card"><h2>📁 مكتبة الوثائق (${list.length})</h2>
+  <p class="mut">كل وثائق المؤسسة في بلاصة وحدة: تنفتح وتتقرا داخل المنصة، وتتحمل PDF، ويتنسخ رابطها. الوثائق الكبيرة (كما العقد الممضى) مستضافة في تخزين المنصة نفسها؛ الإضافات من هنا حدها ~1.5MB للملف (تخزين محلي).</p>
+  <form onsubmit="addDocument(event)"><div class="row">
+    <div><label>اسم الوثيقة *</label><input name="name" required placeholder="مثال: دفتر شروط ..."></div>
+    <div><label>الصنف</label><select name="category">${cats.map(x=>`<option>${x}</option>`).join("")}</select></div>
+    <div><label>الملف (PDF أو صورة)</label><input type="file" name="file" accept=".pdf,image/*"></div>
+  </div><button class="btn">+ إضافة وثيقة</button></form></div>
+  ${list.map(d=>`<div class="card"><div class="row">
+    <div class="grow"><b>📄 ${esc(d.name)}</b><br><span class="mut">${esc(d.category||"")} · ${esc(d.date||"")} ${d.size? "· "+Math.max(1,Math.round(d.size/1024))+" Ko":""}</span></div>
+    <button class="btn sm blue" onclick="DOC_OPEN = DOC_OPEN===${d.id}? null : ${d.id}; render()">👁 قراءة في المنصة</button>
+    <a class="btn sm" href="${esc(docSrc(d))}" download>⬇ تحميل</a>
+    <button class="btn sm ghost" onclick="copyDocLink(${d.id})">🔗 نسخ الرابط</button>
+    <button class="btn sm bad" onclick="delDocument(${d.id})">حذف</button>
+  </div>
+  ${DOC_OPEN===d.id? `<div class="mt"><iframe src="${esc(docSrc(d))}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:10px" title="document"></iframe></div>` : ""}
+  </div>`).join("")}`;
+}
+function addDocument(e){
+  e.preventDefault(); const f = new FormData(e.target); const file = f.get("file");
+  const finish = (data) => { DB.documents = DB.documents || [];
+    DB.documents.push({ id: Date.now(), name: f.get("name"), category: f.get("category"), url: null, data: data||null, size: file && file.size? file.size : 0, date: today() });
+    saveDB(); render(); };
+  if(file && file.size){ if(file.size > 1500000){ alert("الملف كبير بزاف (أكثر من 1.5MB) — الوثائق الكبيرة تترفع لتخزين المنصة، ابعتهالي وندخلها."); return; }
+    const r = new FileReader(); r.onload = () => finish(r.result); r.readAsDataURL(file);
+  } else finish(null);
+}
+function delDocument(id){ DB.documents = (DB.documents||[]).filter(d=> d.id !== id); if(DOC_OPEN===id) DOC_OPEN = null; saveDB(); render(); }
+function copyDocLink(id){ const d = (DB.documents||[]).find(x=> x.id === id); if(!d) return;
+  const link = d.url? new URL(d.url, location.href).href : "";
+  if(!link){ alert("هذه الوثيقة محفوظة محليًا في هذا الجهاز — ما عندهاش رابط. الوثائق المستضافة (كما العقد) عندها رابط يتنسخ."); return; }
+  navigator.clipboard.writeText(link).then(()=> alert("تنسخ الرابط: " + link)); }
+function addLineFromBordereau(ivid){
+  const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); if(!iv || !c) return;
+  const sel = document.getElementById("bordSel"); const l = c.lines[+sel.value]; if(!l) return;
+  if(iv.lines.some(x=> x.designation === l.designation)){ alert("هاد الشغل موجود أصلاً في الأتاشمو — عدّل الكمية برك."); return; }
+  iv.lines.push({ section: l.section||"MEO", code: l.code||"", designation: l.designation, unit: l.unit, price: +l.price, qty_planned: 0, qty_done: 0 });
+  saveDB(); render();
+}
+function delIvLine(ivid, ix){ const iv = byId(DB.interventions, ivid); if(!iv) return; iv.lines.splice(ix,1); saveDB(); render(); }
+
+/* ============ Export / Import ============ */
+function exportDB(){
+  const a = document.createElement("a");
+  a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(DB, null, 1));
+  a.download = "gaselac-backup-" + today() + ".json"; a.click();
+}
+function importDB(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const r = new FileReader();
+  r.onload = ()=>{ try{ const d = JSON.parse(r.result); if(d && d.interventions){ DB = d; saveDB(); render(); alert("تم استيراد البيانات."); } else alert("ملف غير صالح."); }catch(e){ alert("ملف غير صالح."); } };
+  r.readAsText(file);
+}
+
+/* ===== قفل الدخول / تسجيل الخروج ===== */
+function lockNow(){ sessionStorage.removeItem("gaselac_unlocked"); location.reload(); }
+function unlockTry(){
+  const v = document.getElementById("lockPin").value.trim();
+  const saved = localStorage.getItem("gaselac_lock") || "";
+  if(!saved){ if(v.length < 4){ document.getElementById("lockMsg").textContent = "اختر رمز دخول من 4 أرقام على الأقل"; return; }
+    localStorage.setItem("gaselac_lock", v); sessionStorage.setItem("gaselac_unlocked","1"); document.getElementById("lockScreen").style.display = "none"; return; }
+  if(v === saved){ sessionStorage.setItem("gaselac_unlocked","1"); document.getElementById("lockScreen").style.display = "none"; }
+  else document.getElementById("lockMsg").textContent = "الرمز غلط — عاود المحاولة";
+}
+(function(){ const saved = localStorage.getItem("gaselac_lock") || "";
+  if(!sessionStorage.getItem("gaselac_unlocked")){ const ls = document.getElementById("lockScreen"); ls.style.display = "flex";
+    if(!saved){ document.getElementById("lockMsg").textContent = "أول مرة: اختر رمز دخول للمنصة (يتحفظ في هذا الجهاز)";
+      document.getElementById("lockHint").textContent = "هذا الرمز يحمي المنصة في هذا الجهاز — اختر واحد تتفكرو."; } }
+})();
+render();
+</script>
+<script>
+function addContractDoc(cid, input){
+  const file = input.files && input.files[0]; if(!file) return;
+  if(file.size > 1500000){ alert("الوثيقة كبيرة بزاف (أكثر من 1.5MB) — صغّرها أو امسحها بجودة أقل. التخزين الكبير يجي مع قاعدة البيانات الأونلاين."); return; }
+  const r = new FileReader();
+  r.onload = () => { const c = byId(DB.contracts, cid); if(!c) return; c.docs = c.docs || [];
+    c.docs.push({ name: file.name, size: file.size, data: r.result, date: today() }); saveDB(); render(); };
+  r.readAsDataURL(file);
+}
+function delContractDoc(cid, ix){ const c = byId(DB.contracts, cid); if(!c || !c.docs) return; c.docs.splice(ix,1); saveDB(); render(); }
+let _deferredInstall = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _deferredInstall = e; const b = document.getElementById("btnInstall"); if(b) b.style.display = ""; });
+document.getElementById("btnInstall").addEventListener("click", async () => { if(_deferredInstall){ _deferredInstall.prompt(); await _deferredInstall.userChoice; _deferredInstall = null; document.getElementById("btnInstall").style.display = "none"; } });
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+</script>
+</body>
+</html>
