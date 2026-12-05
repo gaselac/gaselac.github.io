@@ -313,7 +313,19 @@ function vInterventions(){
   let detail = "";
   if(OPEN_IV){ const iv = byId(DB.interventions, OPEN_IV); if(iv) detail = vIntervDetail(iv); }
   return `<div class="card"><h2>فتح تدخل جديد</h2>
-  <form onsubmit="addInterv(event)"><div class="row">
+  <form onsubmit="addInterv(event)">
+  <div style="background:#eef4fb;border:1px solid #c9dcf2;border-radius:10px;padding:10px 12px;margin-bottom:12px">
+    <b>📞 بطاقة الاستقبال — معلومات المتصل (الطلب الوارد)</b>
+    <div class="row" style="margin-top:8px">
+      <div><label>اسم المتصل *</label><input name="caller_name" required placeholder="اسم الشخص أو المسؤول اللي اتصل"></div>
+      <div><label>رقم الهاتف *</label><input name="caller_phone" required placeholder="06 XX XX XX XX"></div>
+      <div><label>نوع المتصل</label><select name="caller_type">
+        <option>سونلغاز — وكالة تجارية</option><option>سونلغاز — مديرية التوزيع</option>
+        <option>مؤسسة عمومية</option><option>مؤسسة خاصة</option><option>زبون خاص / فرد</option><option>أخرى</option>
+      </select></div>
+    </div>
+  </div>
+  <div class="row">
     <div><label>العقد *</label><select name="contract_id" required>${contractOpts}</select></div>
     <div><label>الفرقة المكلفة</label><select name="team_id"><option value="">— لاحقاً —</option>${teamOpts}</select></div>
     <div><label>عنوان التدخل *</label><input name="title" required placeholder="مثال: إصلاح تسرب غاز — حي ..."></div>
@@ -331,6 +343,7 @@ function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const
   const id = uid("interv");
   DB.interventions.push({ id, ref:"INT-"+String(id).padStart(4,"0"), contract_id:c.id, client_id:c.client_id,
     team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
+    caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:f.get("caller_type")||"",
     ticket:f.get("ticket")||"", os_no:f.get("os_no")||"",
     status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
     workcard:null, controller:null, invoice_id:null });
@@ -378,6 +391,10 @@ function vIntervDetail(iv){
       <div>الفرقة: <b>${esc(teamName(iv.team_id))}</b></div>
       <div>الموقع: <b>${esc(iv.site||"—")}</b></div>
       <div>تاريخ الطلب: <b>${esc(iv.date_asked||"—")}</b></div>
+      <div>المتصل: <b>${esc(iv.caller_name||"—")}</b></div>
+      <div>هاتف المتصل: <b>${esc(iv.caller_phone||"—")}</b></div>
+      <div>نوع المتصل: <b>${esc(iv.caller_type||"—")}</b></div>
+      <div>التذكرة: <b>${esc(iv.ticket||"—")}</b></div>
     </div>
     <h2>الأتاشمو — بنود الأسعار الوحدوية</h2>
     ${linesTable(iv, editable)}
@@ -559,6 +576,7 @@ function vCards(){
   ${list.map(iv=>{ const w = iv.workcard||{}; return `<div class="row">
     <div class="grow"><b>${esc(iv.ref)}</b> — ${esc(iv.title)}<br>
     <span class="muted">${esc(clientName(iv.client_id))} · ${esc(iv.site||"")} · طلب: ${esc(iv.date_asked||"—")} · تذكرة: ${esc(iv.ticket||"—")}</span><br>
+    <span class="muted">📞 المتصل: ${esc(iv.caller_name||"—")} · ${esc(iv.caller_phone||"")} · ${esc(iv.caller_type||"")}</span><br>
     <span class="muted">التنفيذ: ${esc(w.date_start||"—")} ← ${esc(w.date_end||"—")} · العمال: ${esc(w.workers||"—")}</span></div>
     <span class="badge b-${iv.status}">${STATUS[iv.status]}</span>
     <button class="btn sm" onclick="openInterv(${iv.id})">✏ تعبئة البطاقة</button>
@@ -579,6 +597,7 @@ function printFiche(ivid){
     <div>Site: <b>${esc(iv.site||"")}</b></div>
     <div>Ticket: <b>${esc(iv.ticket||"—")}</b> · Ordre de service: <b>${esc(iv.os_no||"—")}</b></div>
     <div>Date de la demande: <b>${esc(iv.date_asked||"")}</b></div>
+    <div>Demandeur (المتصل): <b>${esc(iv.caller_name||"—")}</b> · Tél: <b>${esc(iv.caller_phone||"—")}</b> · Type: <b>${esc(iv.caller_type||"—")}</b></div>
     <div>Équipe: <b>${esc(t? t.name : "—")}</b></div>
     <div>Exécution: du <b>${esc(w.date_start||"")}</b> au <b>${esc(w.date_end||"")}</b></div>
     <div>Intervenants: <b>${esc(w.workers||"")}</b></div>
