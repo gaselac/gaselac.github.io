@@ -239,7 +239,7 @@ function printFacture(id){
 }
 
 /* ===== قفل الدخول / تسجيل الخروج ===== */
-function lockNow(){ sessionStorage.removeItem(DB_KEY + "_unlocked"); location.reload(); }
+function lockNow(){ sessionStorage.removeItem(DB_KEY + "_unlocked"); location.href = "../"; }
 function unlockTry(){
   const v = document.getElementById("lockPin").value.trim();
   const saved = localStorage.getItem(DB_KEY + "_lock") || "";
