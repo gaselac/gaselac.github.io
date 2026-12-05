@@ -934,16 +934,28 @@ function vField(){
     <div class="row" style="justify-content:space-between"><span>المبلغ (TTC): <b>${fmt(Math.round(intervTotal(iv, "qty_done") * 1.19 * 100) / 100)} دج</b></span>${duePill(iv)}<span class="mut">📷 ${(iv.photos || []).length} صورة</span></div></div>`).join("");
   let detail = "";
   if(FIELD_OPEN){ const iv = byId(DB.interventions, FIELD_OPEN);
-    if(iv){ const lineRows = iv.lines.map((l, ix) => `<tr><td>${esc(l.code || "")}</td><td>${esc(l.designation)}</td><td>${esc(l.unit || "")}</td>
-      <td><input type="number" step="0.001" min="0" id="fq_${ix}" value="${+l.qty_done || 0}" style="width:90px"></td>
-      <td style="white-space:nowrap">${fmt((+l.qty_done || 0) * (+l.price || 0))} دج</td></tr>`).join("");
+    if(iv){ const fContract = byId(DB.contracts, iv.contract_id); const bord = fContract? (fContract.lines || []) : [];
+      const findIvLine = bl => (iv.lines || []).find(l => (l.code || "") === (bl.code || "") && l.designation === bl.designation);
+      const bordRows = bord.map((bl, bi) => { const prev = findIvLine(bl); const qd = prev? (+prev.qty_done || 0) : 0;
+        return `<tr><td><input type="checkbox" id="fc_${bi}" ${prev && (qd > 0 || (+prev.qty_planned || 0) > 0)? "checked" : ""} style="width:18px; height:18px"></td><td>${esc(bl.code || "")}</td><td>${esc(bl.designation)}</td><td>${esc(bl.unit || "")}</td><td style="white-space:nowrap">${fmt(bl.price)} دج</td>
+        <td><input type="number" step="0.001" min="0" id="fq2_${bi}" value="${qd}" style="width:90px"></td></tr>`; }).join("");
+      const extraRows = (iv.lines || []).map((l, ix) => { if(bord.some(bl => (bl.code || "") === (l.code || "") && bl.designation === l.designation)) return "";
+        return `<tr><td>✔</td><td>${esc(l.code || "")}</td><td>${esc(l.designation)} <span class="pill warn">يدوية</span></td><td>${esc(l.unit || "")}</td><td style="white-space:nowrap">${fmt(l.price || 0)} دج</td>
+        <td><input type="number" step="0.001" min="0" id="fqx_${ix}" value="${+l.qty_done || 0}" style="width:90px"></td></tr>`; }).join("");
+      const lineRows = bordRows + extraRows;
       const photos = (iv.photos || []).map((ph, ix) => `<span style="position:relative; display:inline-block"><img src="${ph}" style="width:130px; height:97px; object-fit:cover; border-radius:8px"> <button class="btn sm danger" style="position:absolute; top:2px; inset-inline-end:2px" onclick="fieldDelPhoto(${iv.id}, ${ix})">✕</button></span>`).join(" ");
       detail = `<div class="card" style="border:2px solid #0a7c8c"><h2>🧑‍🔧 ملف الفرقة — ${esc(iv.ref)} · ${esc(iv.title)}</h2>
       <div class="kv"><div>المؤسسة: <b>${esc(clientName(iv.client_id))}</b></div><div>الفرقة: <b>${esc(teamName(iv.team_id) || "—")}</b></div>
       <div>المبلغ المستحق (TTC): <b>${fmt(Math.round(intervTotal(iv, "qty_done") * 1.19 * 100) / 100)} دج</b> ${duePill(iv)}</div></div>
-      <h3 style="margin:12px 0 6px">🛠️ الأشغال المنجزة (الكميات)</h3>
-      <div style="overflow-x:auto"><table><tr><th>الرمز</th><th>التعيين</th><th>الوحدة</th><th>الكمية المنجزة</th><th>المبلغ</th></tr>${lineRows}</table></div>
-      <div class="row" style="margin-top:8px"><button class="btn ok" onclick="fieldSaveLines(${iv.id})">💾 حفظ الأشغال المنجزة</button>
+      <div class="row" style="margin-top:10px">
+        <div><label>📞 رقم هاتف المراقب</label><input id="f_ctrl_phone" value="${esc(iv.controller_phone || "")}" placeholder="06 XX XX XX XX"></div>
+        <div><label>📅 تاريخ بداية الأشغال</label><input id="f_date_start" type="date" value="${esc(iv.date_start || "")}"></div>
+        <div><label>📅 تاريخ نهاية الأشغال</label><input id="f_date_end" type="date" value="${esc(iv.date_end || "")}"></div>
+      </div>
+      <h3 style="margin:12px 0 6px">🛠️ استمارة التدخل — أرتيكل العقد: علّم ✔ على اللي خدمتهم واكتب العدد المنجز</h3>
+      <div style="overflow-x:auto"><table><tr><th>✔</th><th>الرمز</th><th>التعيين</th><th>الوحدة</th><th>السعر</th><th>الكمية المنجزة</th></tr>${lineRows || '<tr><td colspan="6" class="mut">لا أرتيكل في العقد المرتبط بهذا التدخل.</td></tr>'}</table></div>
+      <div class="row" style="margin-top:8px"><button class="btn ok" onclick="fieldSaveBtn(${iv.id})">💾 حفظ الأشغال المنجزة</button>
+      <button class="btn blue" onclick="fieldSendForm(${iv.id})">📤 إرسال الاستمارة</button>
       <button class="btn alt" onclick="printFiche(${iv.id})">🖨 بطاقة التدخل</button></div>
       <h3 style="margin:14px 0 6px">📝 ملاحظات الفرقة</h3>
       <textarea id="field_notes" rows="3" style="width:100%" placeholder="ملاحظات الفرقة على هذا التدخل…">${esc(iv.team_notes || "")}</textarea>
@@ -958,10 +970,25 @@ function vField(){
   ${teams.map(t => `<button class="btn ${String(FIELD_TEAM) === String(t.id)? "blue" : ""}" onclick="FIELD_TEAM='${t.id}'; render()">👷 ${esc(t.name)}</button>`).join("")}</div></div>
   ${detail}${cards || '<div class="card">لا تدخلات لهذه الفرقة بعد.</div>'}`;
 }
-function fieldSaveLines(ivid){ const iv = byId(DB.interventions, ivid); if(!iv) return;
-  iv.lines.forEach((l, ix) => { const el = document.getElementById("fq_" + ix); if(el) l.qty_done = Math.max(0, +el.value || 0); });
+function fieldSaveLines(ivid){ const iv = byId(DB.interventions, ivid); if(!iv) return false;
+  const cp = document.getElementById("f_ctrl_phone"); if(cp) iv.controller_phone = cp.value.trim();
+  const ds = document.getElementById("f_date_start"); if(ds) iv.date_start = ds.value;
+  const de = document.getElementById("f_date_end"); if(de) iv.date_end = de.value;
+  const c = byId(DB.contracts, iv.contract_id); const bord = c? (c.lines || []) : [];
+  const old = iv.lines || []; const nl = [];
+  bord.forEach((bl, bi) => { const chk = document.getElementById("fc_" + bi); const qEl = document.getElementById("fq2_" + bi);
+    const q = qEl? Math.max(0, +qEl.value || 0) : 0;
+    if((chk && chk.checked) || q > 0){ const prev = old.find(l => (l.code || "") === (bl.code || "") && l.designation === bl.designation);
+      nl.push({ code: bl.code || "", designation: bl.designation, unit: bl.unit || "", price: +bl.price || 0, section: bl.section || "MEO", qty_planned: prev? (+prev.qty_planned || 0) : 0, qty_done: q }); } });
+  old.forEach((l, ix) => { if(!bord.some(bl => (bl.code || "") === (l.code || "") && bl.designation === l.designation)){
+    const qEl = document.getElementById("fqx_" + ix); nl.push({ ...l, qty_done: qEl? Math.max(0, +qEl.value || 0) : (+l.qty_done || 0) }); } });
+  iv.lines = nl;
   if(iv.status === "dispatched" || iv.status === "new") iv.status = "in_progress";
-  saveDB(); render(); alert("تسجلت الأشغال المنجزة ✅"); }
+  saveDB(); return true; }
+function fieldSaveBtn(ivid){ if(fieldSaveLines(ivid)){ render(); alert("تسجلت الأشغال المنجزة ✅"); } }
+function fieldSendForm(ivid){ if(!fieldSaveLines(ivid)) return; const iv = byId(DB.interventions, ivid); if(!iv) return;
+  if(["new", "dispatched", "in_progress"].includes(iv.status)){ iv.status = "done"; iv.sent_at = today(); }
+  saveDB(); render(); alert("تبعثت استمارة التدخل 📤 — الملف وصل للمكتب."); }
 function fieldSaveNotes(ivid){ const iv = byId(DB.interventions, ivid); if(!iv) return;
   iv.team_notes = document.getElementById("field_notes").value; saveDB(); render(); alert("تحفظت الملاحظات ✅"); }
 function fieldAddPhoto(ivid, input){ const iv = byId(DB.interventions, ivid); const file = input.files && input.files[0]; if(!iv || !file) return;
@@ -1852,13 +1879,14 @@ function ficheComplete(iv){
 let ATTB = null;
 function attBuildStart(ivid){
   const iv = byId(DB.interventions, ivid); if(!iv) return;
-  ATTB = { iv_id: iv.id, contract_id: iv.contract_id, removed: [],
+  ATTB = { iv_id: iv.id, contract_id: iv.contract_id, removed: [], showAll: false,
     picks: (iv.lines||[]).filter(l => (+l.qty_done) > 0).map(l => ({ code: l.code||"", designation: l.designation||"", unit: l.unit||"UN", price: +l.price||0, section: l.section||"MEO", qty: +l.qty_done, manual: false })) };
   VIEW = "attachements"; render();
 }
 function attBuildContract(cid){ if(!ATTB) return; const nc = byId(DB.contracts, +cid); const oc = byId(DB.contracts, ATTB.contract_id);
   if(nc && oc && nc.type !== oc.type && ATTB.picks.some(x => (+x.qty) > 0) && !confirm("راك تبدّل نوع العقد من " + (oc.type === "gaz"? "🔥 غاز" : "⚡ كهرباء") + " لـ " + (nc.type === "gaz"? "🔥 غاز" : "⚡ كهرباء") + " — الأرتيكل المختارة تتنحّى. متأكد؟")){ render(); return; }
   ATTB.contract_id = +cid; ATTB.picks = []; ATTB.removed = []; render(); }
+function attBuildAddIx(ix){ const sel = document.getElementById("attb_line"); if(sel){ sel.value = String(ix); attBuildAdd(); } }
 function attBuildAdd(){ const sel = document.getElementById("attb_line"); if(!sel || sel.value === "") return;
   const c = byId(DB.contracts, ATTB.contract_id); const l = (c.lines||[])[+sel.value]; if(!l) return;
   if(ATTB.picks.some(x => x.code === (l.code||"") && x.designation === l.designation && !x.manual)){ alert("هذه الأرتيكل مضافة أصلًا — عدّل الكمية في الجدول."); return; }
@@ -1922,6 +1950,8 @@ function attBuildHTML(){
   <button class="btn amber" onclick="attBuildAutoFill()">⚡ عبّي الأرتيكل المعنيين</button></div>
   <div class="row" style="margin-top:8px"><div class="grow"><label>آرتيكل من جدول أسعار العقد (${c? (c.lines||[]).length : 0} بند)</label><select id="attb_line">${lineOpts}</select></div>
   <button class="btn blue" onclick="attBuildAdd()">+ زيادة للمختار</button></div>
+  <div class="row" style="margin-top:6px"><button class="btn sm ghost" onclick="ATTB.showAll = !ATTB.showAll; render()">📋 ${ATTB.showAll? "إخفاء الجدول الكامل" : "عرض كامل أرتيكل العقد بالأسعار — بالوحد بالوحد"}</button></div>
+  ${ATTB.showAll? `<div style="overflow:auto; max-height:320px; border:1px solid #dbe4ef; border-radius:8px; margin-top:6px"><table><tr><th>الكود</th><th>الأرتيكل</th><th>القسم</th><th>الوحدة</th><th>السعر (دج)</th><th></th></tr>${(c? (c.lines||[]) : []).map((l,ix)=>`<tr><td>${esc(l.code||"")}</td><td>${esc(l.designation)}</td><td>${esc(l.section||"MEO")}</td><td>${esc(l.unit||"")}</td><td><b>${fmt(l.price)}</b></td><td><button class="btn sm blue" onclick="attBuildAddIx(${ix})">+ اختيار</button></td></tr>`).join("")}</table></div>` : ""}
   <table style="margin-top:10px"><tr><th>الكود</th><th>الأرتيكل</th><th>القسم</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th>المبلغ</th><th></th></tr>${rows || '<tr><td colspan="8" class="mut">لا آرتيكل بعد — زيد من القائمة فوق ولا يدويًا تحت.</td></tr>'}</table>
   <div class="row" style="margin-top:8px"><div><label>أرتيكل يدوية — الاسم</label><input id="attb_m_des" placeholder="اسم الأرتيكل الجديدة"></div>
   <div><label>الكود</label><input id="attb_m_code" placeholder="اختياري"></div>
