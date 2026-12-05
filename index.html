@@ -90,6 +90,7 @@ textarea{resize:vertical; min-height:64px}
   <button data-view="dashboard" class="on">🏠 لوحة القيادة</button>
   <button data-view="interventions">🛠 التدخلات</button>
   <button data-view="cards">🗂 بطاقات التدخل</button>
+  <button data-view="documents">📁 الوثائق</button>
   <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
   <button data-view="invoices">🧾 الفواتير</button>
   <button data-view="contracts">📄 العقود</button>
@@ -103,6 +104,7 @@ textarea{resize:vertical; min-height:64px}
 /* ============ GasElac v1 — data (localStorage) ============ */
 const DB_KEY = "gaselac_db_v1";
 let DB = loadDB();
+if(!DB.documents) DB.documents = [{ id: 9001, name: "Marché à Commande « Dépannage » N°60/Électricité/2026 — العقد الممضى (سونلغاز)", category: "عقد", url: "docs/Contrat_spa_elect.pdf", data: null, date: "2026-12-05", size: 17375995 }];
 function loadDB(){
   try{ const d = JSON.parse(localStorage.getItem(DB_KEY)); if(d && d.interventions) return d; }catch(e){}
   return seedDB();
@@ -200,6 +202,7 @@ function render(){
   if(VIEW==="dashboard") app.innerHTML = vDashboard();
   else if(VIEW==="interventions") app.innerHTML = vInterventions();
   else if(VIEW==="cards") app.innerHTML = vCards();
+  else if(VIEW==="documents") app.innerHTML = vDocuments();
   else if(VIEW==="controller") app.innerHTML = vController();
   else if(VIEW==="invoices") app.innerHTML = vInvoices();
   else if(VIEW==="contracts") app.innerHTML = vContracts();
@@ -340,6 +343,9 @@ function vInterventions(){
     <div><label>العقد *</label><select name="contract_id" required>${contractOpts}</select></div>
     <div><label>الفرقة المكلفة</label><select name="team_id"><option value="">— لاحقاً —</option>${teamOpts}</select></div>
     <div><label>عنوان التدخل *</label><input name="title" required placeholder="مثال: إصلاح تسرب غاز — حي ..."></div>
+    <div><label>نوع الخدمة</label><select name="service_type">
+      <option>ديباناج كهرباء (تصليح)</option><option>ديباناج غاز (تصليح)</option><option>تركيب جديد</option>
+      <option>صيانة دورية</option><option>ربط جديد</option><option>أخرى</option></select></div>
     <div><label>الموقع / العنوان</label><input name="site"></div>
     <div><label>تاريخ الطلب</label><input name="date_asked" type="date" value="${today()}"></div>
     <div><label>رقم التذكرة (Ticket)</label><input name="ticket" placeholder="2864842"></div>
@@ -355,6 +361,7 @@ function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const
   DB.interventions.push({ id, ref:"INT-"+String(id).padStart(4,"0"), contract_id:c.id, client_id:c.client_id,
     team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
     caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:f.get("caller_type")||"",
+    service_type:f.get("service_type")||"",
     ticket:f.get("ticket")||"", os_no:f.get("os_no")||"",
     status:"new", lines: c.lines.map(l=>({section:l.section||"MEO", code:l.code, designation:l.designation, unit:l.unit, price:+l.price, qty_planned:0, qty_done:0})),
     workcard:null, controller:null, invoice_id:null });
@@ -368,13 +375,13 @@ function linesTable(iv, editable){
       <td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td>
       <td>${editable? `<input type="number" step="0.01" min="0" value="${l.qty_planned}" style="width:90px" onchange="setQty(${iv.id},${ix},'qty_planned',this.value)">` : fmt(l.qty_planned)}</td>
       <td>${editable? `<input type="number" step="0.01" min="0" value="${l.qty_done}" style="width:90px" onchange="setQty(${iv.id},${ix},'qty_done',this.value)">` : fmt(l.qty_done)}</td>
-      <td><b>${fmt((+l.price)*(+l.qty_done))}</b></td></tr>`).join("");
+      <td><b>${fmt((+l.price)*(+l.qty_done))}</b></td>${editable? `<td><button class="btn sm bad" type="button" onclick="delIvLine(${iv.id},${ix})">حذف</button></td>` : ""}</tr>`).join("");
     const sub = sectionSum(iv.lines, section, "qty_done");
     return `<tr><td colspan="7" style="background:#eef2f7"><b>${label}</b></td></tr>${rows}
       <tr><td colspan="6">مجموع ${label}</td><td><b>${fmt(sub)} دج</b></td></tr>`;
   }
   const four = sectionSum(iv.lines,"FOUR","qty_done");
-  return `<table><tr><th>الرمز</th><th>التعيين</th><th>الوحدة</th><th>السعر (دج)</th><th>كمية مخططة</th><th>كمية منجزة</th><th>المبلغ (دج)</th></tr>
+  return `<table><tr><th>الرمز</th><th>التعيين</th><th>الوحدة</th><th>السعر (دج)</th><th>كمية مخططة</th><th>كمية منجزة</th><th>المبلغ (دج)</th>${editable? "<th></th>":""}</tr>
   ${secRows("MEO","A — Mise en œuvre (الأشغال)")}
   ${secRows("FOUR","B — Fourniture (التوريدات)")}
   ${four? `<tr><td colspan="6">توريدات +15%</td><td><b>${fmt(four*1.15)} دج</b></td></tr>`:""}
@@ -406,13 +413,21 @@ function vIntervDetail(iv){
       <div>هاتف المتصل: <b>${esc(iv.caller_phone||"—")}</b></div>
       <div>نوع المتصل: <b>${esc(iv.caller_type||"—")}</b></div>
       <div>التذكرة: <b>${esc(iv.ticket||"—")}</b></div>
+      <div>نوع الخدمة: <b>${esc(iv.service_type||"—")}</b></div>
     </div>
     <h2>الأتاشمو — بنود الأسعار الوحدوية</h2>
+    ${editable && c? `<div class="row mb" style="background:#eef4fb;border:1px solid #c9dcf2;border-radius:10px;padding:10px 12px">
+      <div class="grow"><label>نوع الشغل (من جدول أسعار العقد — السعر يطلع آليًا، حدّد غير الكمية)</label>
+      <select id="bordSel">${c.lines.map((l,ix)=>`<option value="${ix}">${esc(l.code||"")} ${esc(l.designation)} — ${fmt(l.price)} دج / ${esc(l.unit)}</option>`).join("")}</select></div>
+      <button class="btn blue" type="button" onclick="addLineFromBordereau(${iv.id})">+ إضافة الشغل</button>
+    </div>` : ""}
     ${linesTable(iv, editable)}
     <div class="card" style="background:#f7fafc"><h2>بطاقة العملية (تُملأ بعد الإنجاز)</h2>
       <div class="row">
         <div><label>تاريخ بداية الأشغال</label><input type="date" id="wc_start" value="${esc(wc.date_start||"")}"></div>
         <div><label>تاريخ نهاية الأشغال</label><input type="date" id="wc_end" value="${esc(wc.date_end||"")}"></div>
+        <div><label>اسم المتدخل (المسؤول على التدخل)</label><input id="wc_interv" value="${esc(wc.intervenant_name||"")}" placeholder="الاسم"></div>
+        <div><label>رقم المتدخل (هاتف)</label><input id="wc_interv_phone" value="${esc(wc.intervenant_phone||"")}" placeholder="06 XX XX XX XX"></div>
         <div><label>العمال المشاركون</label><input id="wc_workers" value="${esc(wc.workers||"")}" placeholder="الأسماء"></div>
       </div>
       <div class="row">
@@ -428,6 +443,7 @@ function vIntervDetail(iv){
 function saveWorkcard(ivid){
   const iv = byId(DB.interventions, ivid);
   iv.workcard = { date_start:document.getElementById("wc_start").value, date_end:document.getElementById("wc_end").value,
+    intervenant_name:(document.getElementById("wc_interv")||{}).value||"", intervenant_phone:(document.getElementById("wc_interv_phone")||{}).value||"",
     workers:document.getElementById("wc_workers").value, description:document.getElementById("wc_desc").value,
     materials:document.getElementById("wc_mat").value };
   iv.status = "at_controller"; saveDB(); render();
@@ -598,29 +614,94 @@ function vCards(){
 function printFiche(ivid){
   const iv = byId(DB.interventions, ivid); const co = DB.company||{}; const w = iv.workcard||{};
   const t = byId(DB.teams, iv.team_id);
+  const meo = sectionSum(iv.lines,"MEO","qty_done"), four = sectionSum(iv.lines,"FOUR","qty_done");
+  const ht = Math.round((meo + four*1.15)*100)/100;
+  const secTable = (section, label)=>{
+    const ls = iv.lines.filter(l=>(l.section||"MEO")===section);
+    if(!ls.length) return "";
+    const rows = ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+    return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? meo : Math.round(four*1.15*100)/100)}</b></td></tr></table>`;
+  };
   printDoc(`<div dir="ltr">
   <div class="doc-head"><img src="logo-256.png"><div>
   <h1>${esc(co.name||"ZIAMA GROUP")} — GasElac</h1><p>${esc(co.address||"")} · ${esc(co.email||"")}</p></div>
   <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>بطاقة تدخل<br><b>${esc(iv.ref)}</b></div></div>
   <div class="kv" style="direction:ltr; text-align:left">
+    <div>Numéro (الرقم): <b>${esc(iv.ref)}</b></div>
+    <div>Nom / Intervention (الاسم): <b>${esc(iv.title)}</b></div>
     <div>Client: <b>${esc(clientName(iv.client_id))}</b></div>
-    <div>Intervention: <b>${esc(iv.title)}</b></div>
-    <div>Site: <b>${esc(iv.site||"")}</b></div>
-    <div>Ticket: <b>${esc(iv.ticket||"—")}</b> · Ordre de service: <b>${esc(iv.os_no||"—")}</b></div>
-    <div>Date de la demande: <b>${esc(iv.date_asked||"")}</b></div>
-    <div>Demandeur (المتصل): <b>${esc(iv.caller_name||"—")}</b> · Tél: <b>${esc(iv.caller_phone||"—")}</b> · Type: <b>${esc(iv.caller_type||"—")}</b></div>
-    <div>Équipe: <b>${esc(t? t.name : "—")}</b></div>
-    <div>Exécution: du <b>${esc(w.date_start||"")}</b> au <b>${esc(w.date_end||"")}</b></div>
-    <div>Intervenants: <b>${esc(w.workers||"")}</b></div>
+    <div>Demandeur (المتصل): <b>${esc(iv.caller_name||"—")}</b></div>
+    <div>Téléphone du demandeur (رقم المتصل): <b>${esc(iv.caller_phone||"—")}</b></div>
+    <div>Type du demandeur: <b>${esc(iv.caller_type||"—")}</b></div>
+    <div>Type de service (نوع الخدمة): <b>${esc(iv.service_type||"—")}</b></div>
+    <div>Lieu (المكان): <b>${esc(iv.site||"")}</b></div>
+    <div>Intervenant (اسم المتدخل): <b>${esc(w.intervenant_name||"—")}</b></div>
+    <div>Téléphone de l'intervenant (رقم المتدخل): <b>${esc(w.intervenant_phone||"—")}</b></div>
+    <div>Date de la demande (تاريخ التدخل): <b>${esc(iv.date_asked||"")}</b></div>
+    <div>Début des travaux (بداية الشغل): <b>${esc(w.date_start||"")}</b></div>
+    <div>Fin des travaux (نهاية الشغل): <b>${esc(w.date_end||"")}</b></div>
+    <div>Numéro du ticket (رقم التيكي): <b>${esc(iv.ticket||"—")}</b></div>
+    <div>Ordre de service: <b>${esc(iv.os_no||"—")}</b></div>
+    <div>Équipe: <b>${esc(t? t.name : "—")}</b> · Intervenants: <b>${esc(w.workers||"")}</b></div>
   </div>
   <p><b>Description des travaux réalisés:</b></p><p>${esc(w.description||"")}</p>
   <p><b>Matériel / fournitures utilisés:</b></p><p>${esc(w.materials||"")}</p>
-  <table style="margin-top:34px; border:none"><tr style="border:none">
-    <td style="border:none; text-align:center"><b>L'équipe</b><br><br>........................</td>
+  ${secTable("MEO","A- Mise en œuvre")}
+  ${secTable("FOUR","B- Fourniture")}
+  <p style="text-align:right"><b>Total HT de l'intervention: ${fmt(ht)} DA</b></p>
+  <table style="margin-top:30px; border:none"><tr style="border:none">
+    <td style="border:none; text-align:center"><b>L'intervenant</b><br><br>........................</td>
     <td style="border:none; text-align:center"><b>Le client</b><br><br>........................</td>
     <td style="border:none; text-align:center"><b>Le contrôleur</b><br><br>........................</td>
   </tr></table></div>`);
 }
+
+/* ============ Documents (الوثائق) ============ */
+let DOC_OPEN = null;
+function docSrc(d){ return d.url || d.data || ""; }
+function vDocuments(){
+  const list = (DB.documents||[]).slice().sort((a,b)=> (b.date||"").localeCompare(a.date||""));
+  const cats = ["عقد","دفتر شروط","أتاشمو","فاتورة","محضر","مراسلة","أخرى"];
+  return `<div class="card"><h2>📁 مكتبة الوثائق (${list.length})</h2>
+  <p class="mut">كل وثائق المؤسسة في بلاصة وحدة: تنفتح وتتقرا داخل المنصة، وتتحمل PDF، ويتنسخ رابطها. الوثائق الكبيرة (كما العقد الممضى) مستضافة في تخزين المنصة نفسها؛ الإضافات من هنا حدها ~1.5MB للملف (تخزين محلي).</p>
+  <form onsubmit="addDocument(event)"><div class="row">
+    <div><label>اسم الوثيقة *</label><input name="name" required placeholder="مثال: دفتر شروط ..."></div>
+    <div><label>الصنف</label><select name="category">${cats.map(x=>`<option>${x}</option>`).join("")}</select></div>
+    <div><label>الملف (PDF أو صورة)</label><input type="file" name="file" accept=".pdf,image/*"></div>
+  </div><button class="btn">+ إضافة وثيقة</button></form></div>
+  ${list.map(d=>`<div class="card"><div class="row">
+    <div class="grow"><b>📄 ${esc(d.name)}</b><br><span class="mut">${esc(d.category||"")} · ${esc(d.date||"")} ${d.size? "· "+Math.max(1,Math.round(d.size/1024))+" Ko":""}</span></div>
+    <button class="btn sm blue" onclick="DOC_OPEN = DOC_OPEN===${d.id}? null : ${d.id}; render()">👁 قراءة في المنصة</button>
+    <a class="btn sm" href="${esc(docSrc(d))}" download>⬇ تحميل</a>
+    <button class="btn sm ghost" onclick="copyDocLink(${d.id})">🔗 نسخ الرابط</button>
+    <button class="btn sm bad" onclick="delDocument(${d.id})">حذف</button>
+  </div>
+  ${DOC_OPEN===d.id? `<div class="mt"><iframe src="${esc(docSrc(d))}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:10px" title="document"></iframe></div>` : ""}
+  </div>`).join("")}`;
+}
+function addDocument(e){
+  e.preventDefault(); const f = new FormData(e.target); const file = f.get("file");
+  const finish = (data) => { DB.documents = DB.documents || [];
+    DB.documents.push({ id: Date.now(), name: f.get("name"), category: f.get("category"), url: null, data: data||null, size: file && file.size? file.size : 0, date: today() });
+    saveDB(); render(); };
+  if(file && file.size){ if(file.size > 1500000){ alert("الملف كبير بزاف (أكثر من 1.5MB) — الوثائق الكبيرة تترفع لتخزين المنصة، ابعتهالي وندخلها."); return; }
+    const r = new FileReader(); r.onload = () => finish(r.result); r.readAsDataURL(file);
+  } else finish(null);
+}
+function delDocument(id){ DB.documents = (DB.documents||[]).filter(d=> d.id !== id); if(DOC_OPEN===id) DOC_OPEN = null; saveDB(); render(); }
+function copyDocLink(id){ const d = (DB.documents||[]).find(x=> x.id === id); if(!d) return;
+  const link = d.url? new URL(d.url, location.href).href : "";
+  if(!link){ alert("هذه الوثيقة محفوظة محليًا في هذا الجهاز — ما عندهاش رابط. الوثائق المستضافة (كما العقد) عندها رابط يتنسخ."); return; }
+  navigator.clipboard.writeText(link).then(()=> alert("تنسخ الرابط: " + link)); }
+function addLineFromBordereau(ivid){
+  const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); if(!iv || !c) return;
+  const sel = document.getElementById("bordSel"); const l = c.lines[+sel.value]; if(!l) return;
+  if(iv.lines.some(x=> x.designation === l.designation)){ alert("هاد الشغل موجود أصلاً في الأتاشمو — عدّل الكمية برك."); return; }
+  iv.lines.push({ section: l.section||"MEO", code: l.code||"", designation: l.designation, unit: l.unit, price: +l.price, qty_planned: 0, qty_done: 0 });
+  saveDB(); render();
+}
+function delIvLine(ivid, ix){ const iv = byId(DB.interventions, ivid); if(!iv) return; iv.lines.splice(ix,1); saveDB(); render(); }
 
 /* ============ Export / Import ============ */
 function exportDB(){
