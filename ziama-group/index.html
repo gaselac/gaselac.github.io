@@ -542,11 +542,10 @@ function vInterventions(){
   <div class="row">
     <div><label>العقد *</label><select name="contract_id" required>${contractOpts}</select></div>
     <div><label>الفرقة المكلفة</label><select name="team_id"><option value="">— لاحقاً —</option>${teamOpts}</select></div>
-    <div><label>عنوان التدخل *</label><input name="title" required placeholder="مثال: إصلاح تسرب غاز — حي ..."></div>
+    <div><label>عنوان التدخل والموقع *</label><input name="title" required placeholder="مثال: إصلاح تسرب غاز — حي ... ، بلدية ..."></div>
     <div><label>نوع الخدمة</label><select name="service_type">
       <option>ديباناج كهرباء (تصليح)</option><option>ديباناج غاز (تصليح)</option><option>تركيب جديد</option>
       <option>صيانة دورية</option><option>ربط جديد</option><option>أخرى</option></select></div>
-    <div><label>الموقع / العنوان</label><input name="site"></div>
     <div><label>تاريخ الطلب</label><input name="date_asked" type="date" value="${today()}"></div>
     <div><label>رقم التذكرة (Ticket)</label><input name="ticket" placeholder="2864842"></div>
     <div><label>📞 رقم هاتف الزبون</label><input name="client_phone" placeholder="06 XX XX XX XX"></div>
@@ -603,7 +602,7 @@ function delAgency(dirId, ix){ const d = DB.directions.find(x=>String(x.id)===St
 function addInterv(e){ e.preventDefault(); const f=new FormData(e.target); const c=byId(DB.contracts, +f.get("contract_id"));
   const id = uid("interv");
   DB.interventions.push({ id, ref:"INT-"+String(id).padStart(4,"0"), contract_id:c.id, client_id:c.client_id,
-    team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("site"), date_asked:f.get("date_asked"),
+    team_id: f.get("team_id")? +f.get("team_id") : null, title:f.get("title"), site:f.get("title"), date_asked:f.get("date_asked"),
     caller_name:f.get("caller_name")||"", caller_phone:f.get("caller_phone")||"", caller_type:callerTypeOf(f), direction_id:f.get("caller_dir")||"", agency_name:f.get("caller_agency")||"",
     service_type:f.get("service_type")||"",
     ticket:f.get("ticket")||"", client_phone:f.get("client_phone")||"", meter_no:f.get("meter_no")||"", client_ref:f.get("client_ref")||"", os_no:f.get("os_no")||"", os_date:f.get("os_date")||"", district:(f.get("district_manual")||"").trim() || f.get("district_sel")||"", att_no:f.get("att_no")||"",
