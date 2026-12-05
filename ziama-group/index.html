@@ -1249,6 +1249,7 @@ function vInvoiceView(){
 
 /* ===== Expenses (المصاريف) ===== */
 let EXP_MONTH = "";
+let EXP_PERIOD = "all";
 function addExpense(e){ e.preventDefault(); const f = new FormData(e.target);
   DB.expenses.push({ id: (DB.seq.exp = (DB.seq.exp||700) + 1), date: f.get("date")||today(), label: f.get("label"), amount: +f.get("amount")||0,
     kind: f.get("kind")||"direct", nature: f.get("nature")||"variable", category: f.get("category")||"أخرى",
@@ -1258,7 +1259,15 @@ function delExpense(id){ if(!confirm("حذف هذا المصروف؟")) return; 
 function vExpenses(){
   const all = DB.expenses||[];
   const months = [...new Set(all.map(x=>(x.date||"").slice(0,7)).filter(Boolean))].sort().reverse();
-  const list = EXP_MONTH? all.filter(x=>(x.date||"").startsWith(EXP_MONTH)) : all;
+  const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0,10); };
+  const periodList = EXP_PERIOD === "today"? all.filter(x=>x.date === today())
+    : EXP_PERIOD === "week"? all.filter(x=>(x.date||"") >= daysAgo(6))
+    : EXP_PERIOD === "half"? all.filter(x=>(x.date||"") >= daysAgo(14))
+    : EXP_PERIOD === "month"? all.filter(x=>(x.date||"").startsWith(today().slice(0,7)))
+    : EXP_PERIOD === "3m"? all.filter(x=>(x.date||"") >= daysAgo(89))
+    : EXP_PERIOD === "6m"? all.filter(x=>(x.date||"") >= daysAgo(179))
+    : EXP_PERIOD === "year"? all.filter(x=>(x.date||"") >= daysAgo(364)) : all;
+  const list = EXP_MONTH? all.filter(x=>(x.date||"").startsWith(EXP_MONTH)) : periodList;
   const sum = arr => arr.reduce((a,x)=>a+(+x.amount||0),0);
   const direct = list.filter(x=>x.kind==="direct"), indirect = list.filter(x=>x.kind!=="direct");
   const fixed = list.filter(x=>x.nature==="fixed"), variable = list.filter(x=>x.nature!=="fixed");
@@ -1290,6 +1299,7 @@ function vExpenses(){
     <div class="grow"><label>ملاحظات</label><input name="notes"></div>
   </div><button class="btn ok" style="margin-top:8px">+ تسجيل المصروف</button></form></div>
   <div class="card"><h2>📋 سجل المصاريف (${list.length})</h2>
+  <div class="row" style="margin-bottom:8px">${[["today","📅 اليوم"],["week","الأسبوع"],["half","نصف شهر"],["month","الشهر"],["3m","3 أشهر"],["6m","6 أشهر"],["year","سنة"],["all","الكل"]].map(([k,l])=>`<button class="btn sm ${EXP_PERIOD===k && !EXP_MONTH? "blue" : "ghost"}" onclick="EXP_PERIOD='${k}'; EXP_MONTH=''; render()">${l}</button>`).join(" ")}</div>
   <div class="row"><div><label>تصفية بالشهر</label><select onchange="EXP_MONTH=this.value; render()"><option value="">— كل الشهور —</option>${months.map(m=>`<option value="${m}" ${m===EXP_MONTH? "selected" : ""}>${m}</option>`).join("")}</select></div></div>
   ${list.length? `<table><tr><th>التاريخ</th><th>البيان</th><th>الفئة</th><th>النوع</th><th>الطبيعة</th><th>التدخل</th><th>المبلغ (دج)</th><th></th></tr>${rows}</table>` : '<div class="empty">لا مصاريف مسجلة بعد.</div>'}</div>`;
 }
@@ -1349,7 +1359,7 @@ function custodyRows(){
     const tm = byId(DB.teams, g.tid) || {};
     const waNum = String(tm.whatsapp || "").replace(/\D/g, "").replace(/^0/, "213");
     const waMsg = encodeURIComponent("سلام، بخصوص عهدة المخزون — " + (item.name || "") + ": المتبقي عندكم " + fmt(g.rem) + " " + (item.unit || "") + ". شكرًا.");
-    return `<tr><td><b>${esc(teamName(g.tid))}</b>${g.holder? `<br><span class="mut">👤 عند: ${esc(g.holder)}</span>` : ""}${waNum? `<br><a class="btn sm" style="background:#25D366;color:#fff;margin-top:4px" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank">💬 واتساب الفرقة</a>` : ""}</td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(g.given)}</td><td>${fmt(g.used)}</td><td>${fmt(g.back)}</td><td style="white-space:nowrap;font-weight:800;${g.rem < 0? "color:#c0392b" : ""}">${fmt(g.rem)} ${esc(item.unit || "")}</td><td style="white-space:nowrap">${g.rem > 0? `<button class="btn sm" onclick="stockReturn('${g.sid}','${g.tid}','${(g.holder || "").replace(/'/g, "")}')">↩ استرجاع</button> <button class="btn sm blue" onclick="printHandover('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة التسليم</button> <button class="btn sm" onclick="printReturnDoc('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة الاسترجاع</button>` : "—"}</td></tr>`;
+    return `<tr><td><b>${esc(teamName(g.tid))}</b>${g.holder? `<br><span class="mut">👤 عند: ${esc(g.holder)}</span>` : ""}${waNum? `<br><a class="btn sm" style="background:#25D366;color:#fff;margin-top:4px" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank">💬 واتساب الفرقة</a>` : ""}${(()=>{ const hn = holderWaNum(g.holder); if(!hn || !g.holder) return ""; const hm = encodeURIComponent("📋 عهدة عتاد — ZIAMA GROUP\nالمستلم: " + g.holder + "\nالمادة: " + item.name + "\nالمتبقي في عهدتك: " + fmt(g.rem) + " " + (item.unit||"")); return `<br><a class="btn sm" style="background:#128C7E;color:#fff;margin-top:4px" href="https://wa.me/${hn}?text=${hm}" target="_blank">💬 واتساب المستلم</a>`; })()}</td><td>${esc(item.name)}${item.brand? ` <span class="mut">(${esc(item.brand)})</span>` : ""}</td><td>${fmt(g.given)}</td><td>${fmt(g.used)}</td><td>${fmt(g.back)}</td><td style="white-space:nowrap;font-weight:800;${g.rem < 0? "color:#c0392b" : ""}">${fmt(g.rem)} ${esc(item.unit || "")}</td><td style="white-space:nowrap">${g.rem > 0? `<button class="btn sm" onclick="stockReturn('${g.sid}','${g.tid}','${(g.holder || "").replace(/'/g, "")}')">↩ استرجاع</button> <button class="btn sm blue" onclick="printHandover('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة التسليم</button> <button class="btn sm" onclick="printReturnDoc('${g.tid}','${(g.holder || "").replace(/'/g, "")}')">🖨 وثيقة الاسترجاع</button>` : "—"}</td></tr>`;
   }).join("");
   return `<table><tr><th>الفرقة / المستلم</th><th>المادة</th><th>المحوّل لها</th><th>المستهلك في التدخلات</th><th>المسترجع</th><th>المتبقي في العهدة</th><th></th></tr>${rows}</table>`;
 }
@@ -1360,7 +1370,9 @@ function vStock(){
     const last = [...DB.stock_moves].reverse().find(m => m.stock_id === s.id);
     return `<tr><td><b>${esc(s.name)}</b>${s.brand? `<br><span class="mut">الماركة: ${esc(s.brand)}</span>` : ""}</td><td>${esc(s.unit||"")}</td><td style="white-space:nowrap;font-weight:800;${s.qty<0? "color:#c0392b" : ""}">${fmt(s.qty)}</td><td>${st}</td><td>${s.min? fmt(s.min) : "—"}</td><td class="mut">${last? esc(last.date) + " — " + (last.type==="in"? "دخول +" : last.type==="out"? "خروج −" : "تعديل ") + fmt(last.qty) : "—"}</td>
     <td style="white-space:nowrap"><button class="btn sm ok" onclick="stockIn(${s.id})">+ دخول</button> <button class="btn sm" onclick="stockAdjust(${s.id})">± تعديل</button> <button class="btn sm bad" onclick="stockDelete(${s.id})">حذف</button></td></tr>`; }).join("");
-  const moves = [...DB.stock_moves].slice(-30).reverse().map(m => `<tr><td style="white-space:nowrap">${esc(m.date)}</td><td><b>${esc(m.name)}</b></td><td>${m.type==="in"? "🟢 دخول" : m.type==="out"? "🔴 خروج" : m.type==="transfer"? "🚚 تحويل لفرقة" : m.type==="return"? "↩ استرجاع" : "🟡 تعديل"}</td><td style="white-space:nowrap;font-weight:700">${(m.type==="out" || m.type==="transfer")? "−" : "+"}${fmt(m.qty)}</td><td>${m.ref? esc(m.ref) + (m.team_id? " — " + esc(teamName(m.team_id)) : "") : "—"}</td><td class="mut">${esc(m.note||"")}</td></tr>`).join("");
+  const moves = [...DB.stock_moves].slice(-30).reverse().map(m => { const hn = (m.type==="transfer" || m.type==="return")? holderWaNum(m.holder) : "";
+    const wm = hn? encodeURIComponent("📋 " + (m.type==="return"? "استمارة استرجاع عتاد" : "استمارة تحويل عتاد") + " — ZIAMA GROUP\n" + (m.type==="return"? "أرجعتَ" : "استلمتَ") + ": " + m.name + " × " + fmt(m.qty) + "\nالتاريخ: " + (m.date||"") + "\nالفرقة: " + (teamName(m.team_id)||"—")) : "";
+    return `<tr><td style="white-space:nowrap">${esc(m.date)}</td><td><b>${esc(m.name)}</b></td><td>${m.type==="in"? "🟢 دخول" : m.type==="out"? "🔴 خروج" : m.type==="transfer"? "🚚 تحويل لفرقة" : m.type==="return"? "↩ استرجاع" : "🟡 تعديل"}</td><td style="white-space:nowrap;font-weight:700">${(m.type==="out" || m.type==="transfer")? "−" : "+"}${fmt(m.qty)}</td><td>${m.ref? esc(m.ref) + (m.team_id? " — " + esc(teamName(m.team_id)) : "") : (m.team_id? esc(teamName(m.team_id)) : "—")}${m.holder? `<br><span class="mut">👤 ${esc(m.holder)}</span>` : ""}</td><td class="mut">${esc(m.note||"")}</td><td style="white-space:nowrap">${(m.type==="transfer" || m.type==="return")? `<button class="btn sm blue" onclick="printMoveForm(${m.id})">🖨 الاستمارة</button>${hn? ` <a class="btn sm" style="background:#25D366;color:#fff" href="https://wa.me/${hn}?text=${wm}" target="_blank">💬 إرسال للمستلم</a>` : ""}` : ""}</td></tr>`; }).join("");
   return `<div class="card"><h2>📦 المخزون — المواد وقطع الغيار</h2>
   <p class="mut">الدخول يتسجل يدويًا (شراء/توريد)، والخروج يتنقص <b>أوتوماتيكيًا</b> من مواد «التوريدات FOUR» نهار يكمل الأتاشمو (تحقق المراقب أو إنشاء الفاتورة). المخزون مشترك بين كامل فرق التدخل.</p>
   <div class="flex">
@@ -1392,10 +1404,24 @@ function vStock(){
     <button class="btn blue" onclick="stockTransfer()">🚚 تحويل للفرقة</button>
   </div></div>
   ${custodyGroups().some(g => g.rem < 0)? `<div class="card" style="border:2px solid #c0392b"><h2>⚠️ عهدة بالناقص</h2><p>${custodyGroups().filter(g => g.rem < 0).map(g => { const it = byId(DB.stock, g.sid) || {}; return `<b>${esc(teamName(g.tid))}</b>${g.holder? " (عند " + esc(g.holder) + ")" : ""} — ${esc(it.name || "")}: <b style="color:#c0392b">${fmt(g.rem)} ${esc(it.unit || "")}</b> (استهلكت أكثر مما استلمت)`; }).join(" · ")}</p></div>` : ""}
+  <div class="card"><h2>↩️ استرجاع عتاد — تسجيل استرجاع</h2>
+  <p class="mut">العتاد اللي يرجع من عند موظف ولا فرقة يتسجل هنا: يتنقص من العهدة ويزيد في المخزون المركزي.</p>
+  <div class="row">
+    <select id="rf_item">${DB.stock.map(s=>`<option value="${s.id}">${esc(s.name)}${s.brand? " (" + esc(s.brand) + ")" : ""} — مخزون ${fmt(s.qty)} ${esc(s.unit||"")}</option>`).join("")}</select>
+    <select id="rf_team">${DB.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
+    <select id="rf_holder_sel" onchange="document.getElementById('rf_holder').style.display = this.value==='__new'? 'block' : 'none'">
+      <option value="">— اسم المُرجِع: اختر من القائمة —</option>
+      ${[...new Set([...(DB.employees||[]).map(e=>e.name), ...DB.teams.map(t=>t.leader).filter(Boolean), ...(DB.stock_moves||[]).map(m=>m.holder).filter(Boolean)])].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("")}
+      <option value="__new">✍️ اسم جديد — نكتبه بيدي…</option>
+    </select>
+    <input id="rf_holder" placeholder="اكتب اسم المُرجِع" style="display:none">
+    <input id="rf_qty" type="number" step="0.001" min="0" placeholder="الكمية المسترجعة" style="max-width:150px">
+    <button class="btn blue" onclick="doReturnForm()">↩ تسجيل الاسترجاع</button>
+  </div></div>
   <div class="card"><h2>🧰 عهدة الفرق — المخزون المتبقي عند كل فرقة</h2>
   ${custodyRows() || '<div class="empty">لا توجد تحويلات بعد — حوّل أول مادة لفرقة من النموذج اللي فوق.</div>'}</div>
   <div class="card"><h2>🧾 حركات المخزون (آخر 30)</h2>
-  ${DB.stock_moves.length? `<table><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>الكمية</th><th>التدخل / الفرقة</th><th>ملاحظة</th></tr>${moves}</table>` : `<div class="empty">لا توجد حركات بعد.</div>`}</div>`;
+  ${DB.stock_moves.length? `<table><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>الكمية</th><th>التدخل / الفرقة</th><th>ملاحظة</th><th></th></tr>${moves}</table>` : `<div class="empty">لا توجد حركات بعد.</div>`}</div>`;
 }
 function stockAdd(){
   const name = document.getElementById("st_name").value.trim(); if(!name) return;
@@ -1470,6 +1496,30 @@ function stockTransfer(){
   stockMoveTeam(item, "transfer", q, teamId, note || "تحويل عهدة للفرقة", holder);
   saveDB(); render();
 }
+function holderWaNum(holder){ if(!holder) return "";
+  const em = (DB.employees||[]).find(e => e.name === holder);
+  let num = em? (em.whatsapp || em.phone || "") : "";
+  num = String(num).replace(/\D/g, ""); if(num.startsWith("0")) num = "213" + num.slice(1);
+  return num.length >= 11? num : ""; }
+function printMoveForm(mid){ const m = (DB.stock_moves||[]).find(x=>x.id===mid); if(!m) return;
+  const item = byId(DB.stock, m.stock_id) || {}; const isRet = m.type === "return";
+  printDoc(`${docHead(isRet? "استمارة استرجاع عتاد — Fiche de retour" : "استمارة تحويل عتاد — Fiche de transfert")}
+  <div class="kv"><div>التاريخ: <b>${esc(m.date||"")}</b></div><div>الفرقة: <b>${esc(teamName(m.team_id)||"—")}</b></div>
+  <div>${isRet? "المُرجِع" : "المستلم"} (الموظف): <b>${esc(m.holder||"—")}</b></div><div>العملية: <b>${isRet? "↩ استرجاع للمخزون المركزي" : "🚚 تحويل عهدة"}</b></div></div>
+  <table><tr><th>#</th><th>المادة / العتاد</th><th>الماركة</th><th>الوحدة</th><th>الكمية</th></tr>
+  <tr><td>1</td><td><b>${esc(m.name||item.name||"")}</b></td><td>${esc(item.brand||"")}</td><td>${esc(item.unit||"")}</td><td><b>${fmt(m.qty)}</b></td></tr></table>
+  <p style="font-size:14px">${isRet? "أُرجع العتاد أعلاه للمخزون المركزي وتم استلامه." : "يبقى العتاد أعلاه في عهدة الموظف المستلم حتى إرجاعه كاملًا للمخزون، ويتحمّل مسؤولية الحفاظ عليه."}</p>
+  <div style="display:flex; gap:40px; margin-top:36px; font-size:14px"><div style="flex:1">مسؤول المخزون:<br><br>الاسم والإمضاء:</div><div style="flex:1">${isRet? "المُرجِع" : "المستلم"}:<br><br>الاسم والإمضاء:</div></div>`); }
+function doReturnForm(){ const item = byId(DB.stock, document.getElementById("rf_item").value); const teamId = document.getElementById("rf_team").value;
+  const hs = document.getElementById("rf_holder_sel"); const holder = hs.value === "__new"? (document.getElementById("rf_holder").value || "").trim() : hs.value;
+  const q = +document.getElementById("rf_qty").value || 0;
+  if(!item || !teamId || q <= 0){ alert("اختر المادة والفرقة ودخّل الكمية."); return; }
+  const rem = custodyRemaining(item.id, teamId, holder || undefined);
+  if(rem <= 0){ alert("لا يوجد متبقي مسجل عند هذه الفرقة/المستلم لهذه المادة."); return; }
+  const qq = Math.min(q, rem);
+  item.qty = Math.round(((+item.qty || 0) + qq) * 1000) / 1000;
+  stockMoveTeam(item, "return", qq, teamId, "استرجاع مسجل من استمارة الاسترجاع", holder || "");
+  saveDB(); render(); }
 function stockReturn(itemId, teamId, holder){
   const item = byId(DB.stock, itemId); if(!item) return;
   const rem = custodyRemaining(itemId, teamId, holder);
