@@ -760,7 +760,7 @@ function printDoc(html){
 }
 function attachementRows(iv){
   return iv.lines.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td>
-  <td>${fmt(l.price)}</td><td>${fmt(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
+  <td>${fmt(l.price)}</td><td>${fmtQ(l.qty_done)}</td><td>${fmt((+l.price)*(+l.qty_done))}</td></tr>`).join("");
 }
 function printAttachement(ivid){
   const iv = byId(DB.interventions, ivid); const c = byId(DB.contracts, iv.contract_id); const co = DB.company || {};
@@ -801,7 +801,7 @@ function printAttachement(ivid){
     <tr><td style="border-color:#00539B; background:#e8f1fa"><b>TOTAL TTC</b></td><td style="border-color:#00539B; background:#e8f1fa"><b>${fmt(ht+tva)}</b></td></tr>
   </table>
   <table style="margin-top:30px; border:none"><tr style="border:none">
-    <td style="border:none; text-align:center"><b>Directeur d'agence</b><br><br>........................</td>
+    <td style="border:none; text-align:center"><b>Directeur d'agence / Chef de District</b><br><br>........................</td>
     <td style="border:none; text-align:center"><b>Contrôleur</b><br>${esc(iv.controller? (iv.controller.by||"") : "")}<br>........................</td>
     <td style="border:none; text-align:center"><b>L'entreprise</b><br><br>........................</td>
   </tr></table></div>`);
