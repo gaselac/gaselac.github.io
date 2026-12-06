@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0a2540">
+<meta name="theme-color" content="#07333f">
 <link rel="apple-touch-icon" href="logo-192.png">
 <title>GasElac — منصة تسيير التدخلات | غاز وكهرباء</title>
 <link rel="icon" href="logo-256.png">
@@ -89,6 +89,51 @@ img{max-width:100%}
 .doc .doc-head img{width:64px; height:64px}
 .doc h1{font-size:21px; color:var(--navy)}
 .doc .tot{font-size:16px; font-weight:800; color:var(--navy)}
+
+/* ===== Stage 1 — ZIAMA GROUP theme (teal/cyan from the official logo) + polish =====
+   Overrides only: original rules above stay untouched; equal-specificity rules
+   below win by cascade order. Mobile/print blocks above keep working. */
+:root{
+  --navy:#07333f; --navy2:#0a4a5a; --blue:#0b7f9e; --flame:#17b6cf;
+  --amber:#17b6cf; --amber2:#3ecfe4; --bg:#edf4f5; --card:#ffffff;
+  --ink:#122e35; --muted:#5f7680; --line:#d5e3e6; --ok:#1e9e62; --warn:#e07b1f; --bad:#d64545;
+  --teal:#0e7c86; --cyan:#17b6cf;
+  --shadow-card:0 1px 3px rgba(7,51,63,.06), 0 10px 26px -14px rgba(7,51,63,.18);
+  --shadow-btn:0 2px 8px -2px rgba(7,51,63,.35);
+  --radius:18px;
+}
+body{background:linear-gradient(180deg,#f4f9fa 0%, var(--bg) 220px)}
+header{background:linear-gradient(120deg,#052a33 0%, var(--navy2) 55%, #0e7c99 130%); box-shadow:0 4px 18px rgba(5,42,51,.35)}
+header img{border-radius:14px; box-shadow:0 0 0 2px rgba(23,182,207,.55), 0 4px 10px rgba(0,0,0,.25)}
+header .brand h1{font-weight:800}
+header .brand p{color:#bfe3ea}
+header .hdr-btn{border-radius:11px; transition:background .15s ease, transform .15s ease}
+header .hdr-btn:hover{transform:translateY(-1px)}
+nav button{box-shadow:0 1px 3px rgba(7,51,63,.08); transition:all .15s ease}
+nav button:hover{border-color:var(--cyan); color:var(--navy2)}
+nav button.on{background:linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%); border-color:var(--navy); box-shadow:var(--shadow-btn)}
+nav button .cnt{background:var(--cyan); color:#04303a}
+.stat,.card{border-radius:var(--radius); box-shadow:var(--shadow-card); border-color:#dfeaec}
+.stat .n{color:var(--navy2)}
+.card h2{color:var(--navy2)}
+.card[onclick]{transition:transform .16s ease, box-shadow .16s ease}
+.card[onclick]:hover{transform:translateY(-3px); box-shadow:0 4px 8px rgba(7,51,63,.07), 0 18px 34px -14px rgba(7,51,63,.28)}
+.btn{background:linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%); border-radius:11px; box-shadow:var(--shadow-btn); transition:all .15s ease}
+.btn:hover{background:linear-gradient(135deg, var(--navy2) 0%, #0d5a6d 100%); transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.blue{background:linear-gradient(135deg,#0b7f9e,#0e97b8)}
+.btn.amber{background:linear-gradient(135deg, var(--amber) 0%, var(--amber2) 100%); color:#04303a}
+.btn.ghost{background:#fff; color:var(--navy); border:1px solid var(--line); box-shadow:none}
+.btn.alt{background:#fff; color:var(--navy); border:1px solid var(--line); box-shadow:0 1px 3px rgba(7,51,63,.08)}
+.badge{letter-spacing:.1px}
+.b-invoiced{background:var(--navy)}
+th{background:#f2f8f9; color:#47636d}
+input,select,textarea{border-radius:11px; transition:border-color .15s ease, box-shadow .15s ease}
+input:focus,select:focus,textarea:focus{outline:none; border-color:var(--cyan); box-shadow:0 0 0 3px rgba(23,182,207,.18)}
+.kv b{color:var(--navy2)}
+.doc .doc-head{border-bottom:3px solid var(--cyan)}
+.doc h1,.doc .tot{color:var(--navy2)}
+::selection{background:rgba(23,182,207,.28)}
 </style>
 </head>
 <body>
@@ -96,39 +141,144 @@ img{max-width:100%}
   <img src="logo-256.png" alt="GasElac">
   <div class="brand">
     <h1>Gas<span>Elac</span></h1>
-    <p>منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات</p>
+    <p data-i18n="brand_sub">منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات</p>
   </div>
   <div class="spacer"></div>
-  <button class="hdr-btn" id="btnInstall">📥 تنزيل التطبيق</button>
-  <a class="hdr-btn" href="https://gaselac.github.io/" style="text-decoration:none;display:inline-block">🏢 الشركات</a>
-  <button class="hdr-btn" onclick="lockNow()">🚪 تسجيل الخروج</button>
-  <button class="hdr-btn" onclick="exportDB()">⬇ تصدير البيانات</button>
-  <button class="hdr-btn" onclick="document.getElementById('importFile').click()">⬆ استيراد</button>
+  <button class="hdr-btn" id="btnInstall" data-i18n="hdr_install">📥 تنزيل التطبيق</button>
+  <a class="hdr-btn" href="https://gaselac.github.io/" style="text-decoration:none;display:inline-block" data-i18n="hdr_companies">🏢 الشركات</a>
+  <button class="hdr-btn" onclick="lockNow()" data-i18n="hdr_logout">🚪 تسجيل الخروج</button>
+  <button class="hdr-btn" onclick="exportDB()" data-i18n="hdr_export">⬇ تصدير البيانات</button>
+  <button class="hdr-btn" onclick="document.getElementById('importFile').click()" data-i18n="hdr_import">⬆ استيراد</button>
+  <button class="hdr-btn" id="btnLang" onclick="toggleLang()">🌐 العربية / Français</button>
   <input type="file" id="importFile" accept=".json" class="hidden" onchange="importDB(event)">
 </header>
 
 <nav id="mainNav">
-  <button data-view="home" class="on">🏠 الرئيسية</button>
-  <button data-view="dashboard">📊 لوحة القيادة</button>
-  <button data-view="interventions">🛠 التدخلات</button>
-  <button data-view="marketing">📣 مديرية التسويق</button>
-  <button data-view="controller">🔍 المراقب <span class="cnt" id="ctrlCount">0</span></button>
-  <button data-view="accounting">🧾 المحاسبة والفواتير والمخزون</button>
-  <button data-view="contracts">📄 مديرية العقود والصفقات العمومية</button>
-  <button data-view="hr">👥 الموارد البشرية</button>
+  <button data-view="home" class="on"><span data-i18n="nav_home">🏠 الرئيسية</span></button>
+  <button data-view="dashboard"><span data-i18n="nav_dashboard">📊 لوحة القيادة</span></button>
+  <button data-view="interventions"><span data-i18n="nav_interventions">🛠 التدخلات</span></button>
+  <button data-view="marketing"><span data-i18n="nav_marketing">📣 مديرية التسويق</span></button>
+  <button data-view="controller"><span data-i18n="nav_controller">🔍 المراقب</span> <span class="cnt" id="ctrlCount">0</span></button>
+  <button data-view="accounting"><span data-i18n="nav_accounting">🧾 المحاسبة والفواتير والمخزون</span></button>
+  <button data-view="contracts"><span data-i18n="nav_contracts">📄 مديرية العقود والصفقات العمومية</span></button>
+  <button data-view="hr"><span data-i18n="nav_hr">👥 الموارد البشرية</span></button>
 </nav>
 
 <main id="app"></main>
-<div id="lockScreen" style="display:none; position:fixed; inset:0; background:#0a2540; z-index:999; align-items:center; justify-content:center">
-  <div style="background:#fff; border-radius:16px; padding:28px; width:min(92vw,360px); text-align:center">
+<div id="lockScreen" style="display:none; position:fixed; inset:0; background:linear-gradient(135deg,#052a33 0%, #0a4a5a 60%, #0e7c99 130%); z-index:999; align-items:center; justify-content:center">
+  <div style="background:#fff; border-radius:20px; padding:28px; width:min(92vw,360px); text-align:center; box-shadow:0 24px 60px -18px rgba(0,0,0,.45)">
     <img src="logo-256.png" style="width:72px; height:72px" alt="GasElac">
     <h2 style="margin:8px 0 2px">GasElac — ZIAMA GROUP</h2>
     <p class="mut" id="lockMsg">أدخل رمز الدخول باش تفتح المنصة</p>
-    <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" style="width:100%; padding:12px; font-size:17px; text-align:center; border:1px solid #c9dcf2; border-radius:10px" onkeydown="if(event.key==='Enter') unlockTry()">
-    <button class="btn ok" style="width:100%; margin-top:12px; padding:12px" onclick="unlockTry()">🔓 دخول</button>
+    <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" data-i18n-ph="lock_pin_ph" style="width:100%; padding:12px; font-size:17px; text-align:center; border:1px solid #bcd8de; border-radius:12px" onkeydown="if(event.key==='Enter') unlockTry()">
+    <button class="btn ok" style="width:100%; margin-top:12px; padding:12px" onclick="unlockTry()" data-i18n="lock_enter">🔓 دخول</button>
     <p class="mut" id="lockHint" style="margin-top:10px"></p>
   </div>
 </div>
+
+<script>
+/* ===== Stage 1 — Shell i18n (AR/FR) =====
+   Only the SHELL is translated: header, nav, lock screen, roles home,
+   back bar and alerts-strip labels. Inner working screens stay Arabic
+   until stage 2. Choice persists in localStorage key "gaselac_lang";
+   default = Français (owner's order), falling back to the saved choice. */
+const I18N = {
+  ar: {
+    doc_title: "GasElac — منصة تسيير التدخلات | غاز وكهرباء",
+    brand_sub: "منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات",
+    hdr_install: "📥 تنزيل التطبيق",
+    hdr_companies: "🏢 الشركات",
+    hdr_logout: "🚪 تسجيل الخروج",
+    hdr_export: "⬇ تصدير البيانات",
+    hdr_import: "⬆ استيراد",
+    nav_home: "🏠 الرئيسية",
+    nav_dashboard: "📊 لوحة القيادة",
+    nav_interventions: "🛠 التدخلات",
+    nav_marketing: "📣 مديرية التسويق",
+    nav_controller: "🔍 المراقب",
+    nav_accounting: "🧾 المحاسبة والفواتير والمخزون",
+    nav_contracts: "📄 مديرية العقود والصفقات العمومية",
+    nav_hr: "👥 الموارد البشرية",
+    lock_msg: "أدخل رمز الدخول باش تفتح المنصة",
+    lock_first_msg: "أول مرة: اختر رمز دخول للمنصة (يتحفظ في هذا الجهاز)",
+    lock_first_hint: "هذا الرمز يحمي المنصة في هذا الجهاز — اختر واحد تتفكرو.",
+    lock_pin_ph: "رمز الدخول",
+    lock_enter: "🔓 دخول",
+    lock_short: "اختر رمز دخول من 4 أرقام على الأقل",
+    lock_wrong: "الرمز غلط — عاود المحاولة",
+    home_title: "🏢 SPA SU ZIAMA GROUP — اختر المديرية ولا المنصب",
+    home_intro: "كل أيقونة تفتح فضاء صاحبها: المدير يرى كلش، وكل مديرية تخدم في فضائها — الأتاشمو داخل المحاسبة، والفرق والوثائق داخل فضاءات أصحابها.",
+    role_director: "المدير", role_director_sub: "لوحة القيادة والمؤشرات والتنبيهات",
+    role_works: "مدير الأشغال", role_works_sub: "التدخلات وبطاقات العمل",
+    role_marketing: "مدير التسويق", role_marketing_sub: "الصفحة والروبوتات والمحتوى",
+    role_accounting: "المحاسبة والفواتير والمخزون", role_accounting_sub: "الفواتير ومتابعة الدفع والمخزون والعهدة",
+    role_contracts: "مديرية العقود والصفقات العمومية", role_contracts_sub: "العقود وجداول الأسعار والوثائق",
+    role_hr: "الموارد البشرية", role_hr_sub: "ملفات الموظفين والتأمين",
+    role_admin: "الإدارة والسكرتارية", role_admin_sub: "المعلومات وجدول الأشغال والاستمارات والموردين",
+    role_controller: "المراقب", role_controller_sub: "طابور التحقق من البطاقات",
+    back_prev: "↩ رجوع — للصفحة اللي كنت فيها",
+    back_home: "↩ رجوع — للرئيسية",
+    alerts_label: "🔔 تنبيهات",
+    alerts_more: "أخرى — اضغط لعرض الكل في لوحة القيادة"
+  },
+  fr: {
+    doc_title: "GasElac — Plateforme de gestion des interventions | Gaz & Électricité",
+    brand_sub: "Plateforme de gestion des interventions de maintenance et d'installation — gaz et électricité pour les institutions",
+    hdr_install: "📥 Installer l'application",
+    hdr_companies: "🏢 Entreprises",
+    hdr_logout: "🚪 Se déconnecter",
+    hdr_export: "⬇ Exporter les données",
+    hdr_import: "⬆ Importer",
+    nav_home: "🏠 Accueil",
+    nav_dashboard: "📊 Tableau de bord",
+    nav_interventions: "🛠 Interventions",
+    nav_marketing: "📣 Direction Marketing",
+    nav_controller: "🔍 Contrôleur",
+    nav_accounting: "🧾 Comptabilité, factures & stock",
+    nav_contracts: "📄 Direction des Contrats et Marchés Publics",
+    nav_hr: "👥 Ressources Humaines",
+    lock_msg: "Entrez le code d'accès pour ouvrir la plateforme",
+    lock_first_msg: "Première utilisation : choisissez un code d'accès pour la plateforme (il sera enregistré sur cet appareil)",
+    lock_first_hint: "Ce code protège la plateforme sur cet appareil — choisissez-en un que vous retiendrez.",
+    lock_pin_ph: "Code d'accès",
+    lock_enter: "🔓 Entrer",
+    lock_short: "Choisissez un code d'accès d'au moins 4 chiffres",
+    lock_wrong: "Code incorrect — réessayez",
+    home_title: "🏢 SPA SU ZIAMA GROUP — Choisissez votre direction ou votre poste",
+    home_intro: "Chaque icône ouvre l'espace de son responsable : le directeur voit tout, et chaque direction travaille dans son propre espace — les attachements sont dans la comptabilité, les équipes et les documents dans les espaces de leurs responsables.",
+    role_director: "Le Directeur", role_director_sub: "Tableau de bord, indicateurs et alertes",
+    role_works: "Directeur des Travaux", role_works_sub: "Interventions et cartes de travail",
+    role_marketing: "Directeur Marketing", role_marketing_sub: "La page, les robots et le contenu",
+    role_accounting: "Comptabilité, factures & stock", role_accounting_sub: "Factures, suivi des paiements, stock et dépôts en garde",
+    role_contracts: "Direction des Contrats et Marchés Publics", role_contracts_sub: "Contrats, bordereaux de prix et documents",
+    role_hr: "Ressources Humaines", role_hr_sub: "Dossiers des employés et assurance",
+    role_admin: "Administration & Secrétariat", role_admin_sub: "Informations, planning des travaux, formulaires et fournisseurs",
+    role_controller: "Contrôleur", role_controller_sub: "File de vérification des cartes",
+    back_prev: "↩ Retour — à la page précédente",
+    back_home: "↩ Retour — à l'accueil",
+    alerts_label: "🔔 Alertes",
+    alerts_more: "autre(s) — cliquez pour tout afficher dans le tableau de bord"
+  }
+};
+let LANG = localStorage.getItem("gaselac_lang") || "fr";
+if(LANG !== "ar" && LANG !== "fr") LANG = "fr";
+function t(k){ return (I18N[LANG] && I18N[LANG][k]) || I18N.ar[k] || k; }
+function applyLangStatic(){
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.setAttribute("placeholder", t(el.dataset.i18nPh)); });
+  document.title = t("doc_title");
+  /* The lock prompt's default text is set here only for returning users;
+     the first-run message is set by the lock init code itself via t(). */
+  if(localStorage.getItem("gaselac_lock")){ const m = document.getElementById("lockMsg"); if(m) m.textContent = t("lock_msg"); }
+}
+function toggleLang(){
+  LANG = (LANG === "fr") ? "ar" : "fr";
+  localStorage.setItem("gaselac_lang", LANG);
+  applyLangStatic();
+  if(typeof render === "function") render();
+}
+document.addEventListener("DOMContentLoaded", applyLangStatic);
+</script>
 
 <script>
 /* ============ GasElac v1 — data (localStorage) ============ */
@@ -435,9 +585,9 @@ function render(){
   else if(VIEW==="teams") app.innerHTML = vTeams();
   else if(VIEW==="field") app.innerHTML = vField();
   else if(VIEW==="admin") app.innerHTML = vAdmin();
-  if(VIEW !== "home") app.innerHTML = `<div style="margin-bottom:10px"><button class="btn alt" onclick="goBack()">↩ رجوع${HIST_STACK.length? " — للصفحة اللي كنت فيها" : " — للرئيسية"}</button></div>` + app.innerHTML;
+  if(VIEW !== "home") app.innerHTML = `<div style="margin-bottom:10px"><button class="btn alt" onclick="goBack()">${HIST_STACK.length? t("back_prev") : t("back_home")}</button></div>` + app.innerHTML;
   const ga = globalAlerts();
-  if(ga.length) app.innerHTML = `<div style="background:#fdf3e7; border:2px solid #e67e22; border-radius:10px; padding:8px 12px; margin-bottom:10px; cursor:pointer" onclick="goView('dashboard')"><b>🔔 تنبيهات (${ga.length}):</b> ${ga.slice(0,3).map(a=> esc(a.icon + " " + a.txt)).join(" · ")}${ga.length > 3? ` · <u>+${ga.length - 3} أخرى — اضغط لعرض الكل في لوحة القيادة</u>` : ""}</div>` + app.innerHTML;
+  if(ga.length) app.innerHTML = `<div style="background:#fdf3e7; border:2px solid #e67e22; border-radius:10px; padding:8px 12px; margin-bottom:10px; cursor:pointer" onclick="goView('dashboard')"><b>${t("alerts_label")} (${ga.length}) :</b> ${ga.slice(0,3).map(a=> esc(a.icon + " " + a.txt)).join(" · ")}${ga.length > 3? ` · <u>+${ga.length - 3} ${t("alerts_more")}</u>` : ""}</div>` + app.innerHTML;
   app.querySelectorAll("table").forEach(t => { if(t.parentElement && !t.parentElement.classList.contains("tblwrap")){ const w = document.createElement("div"); w.className = "tblwrap"; t.parentElement.insertBefore(w, t); w.appendChild(t); } });
 }
 
@@ -450,19 +600,19 @@ function goBack(){ const prev = HIST_STACK.pop(); VIEW = prev || "home"; render(
 function vHome(){
   const card = (icon, title, sub, view) => `<div class="card" style="text-align:center; cursor:pointer; padding:20px 10px" onclick="goView('${view}')">
     <div style="font-size:38px">${icon}</div><h2 style="margin:6px 0 2px">${title}</h2><p class="mut" style="margin:0">${sub}</p></div>`;
-  return `<div class="card"><h2>🏢 SPA SU ZIAMA GROUP — اختر المديرية ولا المنصب</h2>
-  <p class="mut">كل أيقونة تفتح فضاء صاحبها: المدير يرى كلش، وكل مديرية تخدم في فضائها — الأتاشمو داخل المحاسبة، والفرق والوثائق داخل فضاءات أصحابها.</p></div>
+  return `<div class="card"><h2>${t("home_title")}</h2>
+  <p class="mut">${t("home_intro")}</p></div>
   <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px">
-  ${card("👔","المدير","لوحة القيادة والمؤشرات والتنبيهات","dashboard")}
-  ${card("🛠️","مدير الأشغال","التدخلات وبطاقات العمل","interventions")}
-  ${card("📣","مدير التسويق","الصفحة والروبوتات والمحتوى","marketing")}
-  ${card("🧾","المحاسبة والفواتير والمخزون","الفواتير ومتابعة الدفع والمخزون والعهدة","accounting")}
-  ${card("📄","مديرية العقود والصفقات العمومية","العقود وجداول الأسعار والوثائق","contracts")}
-  ${card("👥","الموارد البشرية","ملفات الموظفين والتأمين","hr")}
-  ${card("🏢","الإدارة والسكرتارية","المعلومات وجدول الأشغال والاستمارات والموردين","admin")}
+  ${card("👔",t("role_director"),t("role_director_sub"),"dashboard")}
+  ${card("🛠️",t("role_works"),t("role_works_sub"),"interventions")}
+  ${card("📣",t("role_marketing"),t("role_marketing_sub"),"marketing")}
+  ${card("🧾",t("role_accounting"),t("role_accounting_sub"),"accounting")}
+  ${card("📄",t("role_contracts"),t("role_contracts_sub"),"contracts")}
+  ${card("👥",t("role_hr"),t("role_hr_sub"),"hr")}
+  ${card("🏢",t("role_admin"),t("role_admin_sub"),"admin")}
   </div>
   <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:12px">
-  ${card("🔍","المراقب","طابور التحقق من البطاقات","controller")}
+  ${card("🔍",t("role_controller"),t("role_controller_sub"),"controller")}
 
   </div>`;
 }
@@ -2129,15 +2279,15 @@ function lockNow(){ sessionStorage.removeItem("gaselac_unlocked"); location.href
 function unlockTry(){
   const v = document.getElementById("lockPin").value.trim();
   const saved = localStorage.getItem("gaselac_lock") || "";
-  if(!saved){ if(v.length < 4){ document.getElementById("lockMsg").textContent = "اختر رمز دخول من 4 أرقام على الأقل"; return; }
+  if(!saved){ if(v.length < 4){ document.getElementById("lockMsg").textContent = t("lock_short"); return; }
     localStorage.setItem("gaselac_lock", v); sessionStorage.setItem("gaselac_unlocked","1"); document.getElementById("lockScreen").style.display = "none"; return; }
   if(v === saved){ sessionStorage.setItem("gaselac_unlocked","1"); document.getElementById("lockScreen").style.display = "none"; }
-  else document.getElementById("lockMsg").textContent = "الرمز غلط — عاود المحاولة";
+  else document.getElementById("lockMsg").textContent = t("lock_wrong");
 }
 (function(){ const saved = localStorage.getItem("gaselac_lock") || "";
   if(!sessionStorage.getItem("gaselac_unlocked")){ const ls = document.getElementById("lockScreen"); ls.style.display = "flex";
-    if(!saved){ document.getElementById("lockMsg").textContent = "أول مرة: اختر رمز دخول للمنصة (يتحفظ في هذا الجهاز)";
-      document.getElementById("lockHint").textContent = "هذا الرمز يحمي المنصة في هذا الجهاز — اختر واحد تتفكرو."; } }
+    if(!saved){ document.getElementById("lockMsg").textContent = t("lock_first_msg");
+      document.getElementById("lockHint").textContent = t("lock_first_hint"); } }
 })();
 render();
 </script>
