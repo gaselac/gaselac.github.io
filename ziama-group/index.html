@@ -172,6 +172,7 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--cyan); 
     <p class="mut" id="lockMsg">أدخل رمز الدخول باش تفتح المنصة</p>
     <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" data-i18n-ph="lock_pin_ph" style="width:100%; padding:12px; font-size:17px; text-align:center; border:1px solid #bcd8de; border-radius:12px" onkeydown="if(event.key==='Enter') unlockTry()">
     <button class="btn ok" style="width:100%; margin-top:12px; padding:12px" onclick="unlockTry()" data-i18n="lock_enter">🔓 دخول</button>
+    <button id="lockResetBtn" style="display:none; background:none; border:none; color:#0a6d85; font-size:13px; margin-top:12px; cursor:pointer; text-decoration:underline" onclick="lockReset()" data-i18n="lock_reset">نسيت الرمز؟ إعادة تعيين رمز هذا الجهاز</button>
     <p class="mut" id="lockHint" style="margin-top:10px"></p>
   </div>
 </div>
@@ -206,6 +207,9 @@ const I18N = {
     lock_enter: "🔓 دخول",
     lock_short: "اختر رمز دخول من 4 أرقام على الأقل",
     lock_wrong: "الرمز غلط — عاود المحاولة",
+    lock_reset: "نسيت الرمز؟ إعادة تعيين رمز هذا الجهاز",
+    lock_reset_confirm: "تتعاود تعيين رمز هذا الجهاز؟ الرمز القديم يتنحى وتختار واحد جديد. البيانات كاملة تبقى.",
+    lock_reset_done: "تنحى الرمز القديم — اختر رمز جديد ودخلو",
     home_title: "🏢 SPA SU ZIAMA GROUP — اختر المديرية ولا المنصب",
     home_intro: "كل أيقونة تفتح فضاء صاحبها: المدير يرى كلش، وكل مديرية تخدم في فضائها — الأتاشمو داخل المحاسبة، والفرق والوثائق داخل فضاءات أصحابها.",
     role_director: "المدير", role_director_sub: "لوحة القيادة والمؤشرات والتنبيهات",
@@ -244,6 +248,9 @@ const I18N = {
     lock_enter: "🔓 Entrer",
     lock_short: "Choisissez un code d'accès d'au moins 4 chiffres",
     lock_wrong: "Code incorrect — réessayez",
+    lock_reset: "Code oublié ? Réinitialiser le code de cet appareil",
+    lock_reset_confirm: "Réinitialiser le code de cet appareil ? L’ancien code sera supprimé et vous en choisirez un nouveau. Toutes les données restent.",
+    lock_reset_done: "Ancien code supprimé — choisissez un nouveau code et entrez-le",
     home_title: "🏢 SPA SU ZIAMA GROUP — Choisissez votre direction ou votre poste",
     home_intro: "Chaque icône ouvre l'espace de son responsable : le directeur voit tout, et chaque direction travaille dans son propre espace — les attachements sont dans la comptabilité, les équipes et les documents dans les espaces de leurs responsables.",
     role_director: "Le Directeur", role_director_sub: "Tableau de bord, indicateurs et alertes",
@@ -2181,7 +2188,7 @@ function vAttachements(){
       ${ok? '<span class="pill ok">✅ مطابق — البطاقة ← الأتاشمو ← الفاتورة</span>' :
         `<span class="pill warn">⚠️ ${miss.length? "معلومات ناقصة في البطاقة: " + miss.join("، ") : ""}${!invOk? " الفاتورة غير مطابقة للأتاشمو" : ""}</span>`}
       </div>
-      ${(iv.status === "validated" && iv.att_no && !iv.invoice_id)? `<button class="btn sm ok" onclick="makeInvoice(${iv.id})">🧾 إنشاء الفاتورة</button>` : ""}
+      ${(iv.status === "validated" && !iv.invoice_id)? `<button class="btn sm ok" onclick="makeInvoice(${iv.id})">🧾 إنشاء الفاتورة</button>` : ""}
       <button class="btn sm blue" onclick="printAttachement(${iv.id})">🖨 الأتاشمو الممضية</button>
       <button class="btn sm amber" onclick="attBuildStart(${iv.id})">📋 إنشاء / تعديل الأتاشمو</button>
       <button class="btn sm" onclick="OPEN_IV=${iv.id}; render()">فتح التدخل</button>
@@ -2307,10 +2314,21 @@ function unlockTry(){
   if(v === saved){ sessionStorage.setItem("gaselac_unlocked","1"); document.getElementById("lockScreen").style.display = "none"; }
   else document.getElementById("lockMsg").textContent = t("lock_wrong");
 }
-(function(){ const saved = localStorage.getItem("gaselac_lock") || "";
+function lockReset(){
+  if(!confirm(t("lock_reset_confirm"))) return;
+  localStorage.removeItem("gaselac_lock");
+  const rb = document.getElementById("lockResetBtn"); if(rb) rb.style.display = "none";
+  const pin = document.getElementById("lockPin"); pin.value = "";
+  document.getElementById("lockMsg").textContent = t("lock_reset_done");
+  document.getElementById("lockHint").textContent = t("lock_first_hint");
+  pin.focus();
+}
+(function(){ try{ if(new URLSearchParams(location.search).get("reset") === "1"){ localStorage.removeItem("gaselac_lock"); history.replaceState(null, "", location.pathname); } }catch(e){}
+  const saved = localStorage.getItem("gaselac_lock") || "";
   if(!sessionStorage.getItem("gaselac_unlocked")){ const ls = document.getElementById("lockScreen"); ls.style.display = "flex";
     if(!saved){ document.getElementById("lockMsg").textContent = t("lock_first_msg");
-      document.getElementById("lockHint").textContent = t("lock_first_hint"); } }
+      document.getElementById("lockHint").textContent = t("lock_first_hint"); }
+    else { const rb = document.getElementById("lockResetBtn"); if(rb) rb.style.display = "inline-block"; } }
 })();
 render();
 </script>
