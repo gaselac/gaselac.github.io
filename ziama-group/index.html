@@ -2079,7 +2079,7 @@ function ficheComplete(iv){
 let ATTB = null;
 function attBuildStart(ivid){
   const iv = byId(DB.interventions, ivid); if(!iv) return;
-  ATTB = { iv_id: iv.id, contract_id: iv.contract_id, removed: [], showAll: false,
+  ATTB = { iv_id: iv.id, contract_id: iv.contract_id, removed: [], showAll: false, q: "",
     picks: (iv.lines||[]).filter(l => (+l.qty_done) > 0).map(l => ({ code: l.code||"", designation: l.designation||"", unit: l.unit||"UN", price: +l.price||0, section: l.section||"MEO", qty: +l.qty_done, manual: false })) };
   VIEW = "attachements"; render();
 }
@@ -2087,6 +2087,17 @@ function attBuildContract(cid){ if(!ATTB) return; const nc = byId(DB.contracts, 
   if(nc && oc && nc.type !== oc.type && ATTB.picks.some(x => (+x.qty) > 0) && !confirm("راك تبدّل نوع العقد من " + (oc.type === "gaz"? "🔥 غاز" : "⚡ كهرباء") + " لـ " + (nc.type === "gaz"? "🔥 غاز" : "⚡ كهرباء") + " — الأرتيكل المختارة تتنحّى. متأكد؟")){ render(); return; }
   ATTB.contract_id = +cid; ATTB.picks = []; ATTB.removed = []; render(); }
 function attBuildAddIx(ix){ const sel = document.getElementById("attb_line"); if(sel){ sel.value = String(ix); attBuildAdd(); } }
+function attbNorm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function attbMatch(l, q){ const nq = attbNorm(q).trim(); if(!nq) return true; return attbNorm((l.code||"") + " " + (l.designation||"")).includes(nq); }
+function attBuildFilter(q){ if(!ATTB) return; ATTB.q = q; const c = byId(DB.contracts, ATTB.contract_id); const lines = c? (c.lines||[]) : [];
+  const sel = document.getElementById("attb_line"); const wrap = document.getElementById("attb_allwrap");
+  const fullDom = sel && sel.options.length === lines.length && (!wrap || wrap.querySelectorAll("tr").length - 1 === lines.length);
+  if(!fullDom){ render(); const inp = document.getElementById("attb_q"); if(inp){ inp.focus(); const n = inp.value.length; try{ inp.setSelectionRange(n, n); }catch(e){} } return; }
+  let n = 0, firstVis = null;
+  for(const opt of sel.options){ const l = lines[+opt.value]; const vis = l? attbMatch(l, q) : true; opt.style.display = vis? "" : "none"; if(vis){ n++; if(firstVis === null) firstVis = opt.value; } }
+  if(firstVis !== null && sel.selectedOptions.length && sel.selectedOptions[0].style.display === "none") sel.value = firstVis;
+  const cnt = document.getElementById("attb_q_n"); if(cnt) cnt.textContent = n;
+  if(wrap){ const nq = attbNorm(q).trim(); wrap.querySelectorAll("tr").forEach((tr, i)=>{ if(i === 0) return; tr.style.display = (!nq || attbNorm(tr.textContent).includes(nq))? "" : "none"; }); } }
 function attBuildAdd(){ const sel = document.getElementById("attb_line"); if(!sel || sel.value === "") return;
   const c = byId(DB.contracts, ATTB.contract_id); const l = (c.lines||[])[+sel.value]; if(!l) return;
   if(ATTB.picks.some(x => x.code === (l.code||"") && x.designation === l.designation && !x.manual)){ alert("هذه الأرتيكل مضافة أصلًا — عدّل الكمية في الجدول."); return; }
@@ -2134,7 +2145,7 @@ function attBuildHTML(){
   const meo = ATTB.picks.filter(x=>x.section!=="FOUR").reduce((a,x)=>a + x.price*x.qty, 0);
   const four = ATTB.picks.filter(x=>x.section==="FOUR").reduce((a,x)=>a + x.price*x.qty, 0);
   const ht = Math.round((meo + four*1.15)*100)/100, tva = Math.round(ht*0.19*100)/100;
-  const lineOpts = (c? (c.lines||[]) : []).map((l,ix)=>`<option value="${ix}">[${esc(l.section||"MEO")}] ${esc(l.code||"")} — ${esc(l.designation)} (${fmt(l.price)} دج)</option>`).join("");
+  const lineOpts = (c? (c.lines||[]) : []).map((l,ix)=> attbMatch(l, ATTB.q)? `<option value="${ix}">[${esc(l.section||"MEO")}] ${esc(l.code||"")} — ${esc(l.designation)} (${fmt(l.price)} دج)</option>` : "").join("");
   const rows = ATTB.picks.map((x,i)=>`<tr><td>${esc(x.code||"")}${x.manual? ' <span class="pill warn">يدوية → تتزاد في العقد</span>' : ""}</td><td>${esc(x.designation)}</td><td>${esc(x.section)}</td><td>${esc(x.unit)}</td><td>${fmt(x.price)}</td><td><input type="number" step="0.001" min="0" value="${x.qty}" style="width:90px" onchange="attBuildQty(${i}, this.value)"></td><td><b>${fmt(x.price*x.qty)}</b></td><td><button class="btn sm danger" onclick="attBuildRemove(${i})">✖</button></td></tr>`).join("");
   return `<div class="card" style="border:2px solid #00539B"><h2>📋 استمارة إنشاء الأتاشمو — ${esc(iv.ref)}</h2>
   <div class="kv">
@@ -2148,10 +2159,11 @@ function attBuildHTML(){
   <div class="row"><div class="grow"><label>العقد (غاز ولا كهرباء)</label><select onchange="attBuildContract(this.value)">${DB.contracts.map(cc=>`<option value="${cc.id}" ${cc.id===ATTB.contract_id? "selected" : ""}>${cc.type==="gaz"? "🔥 غاز" : "⚡ كهرباء"} — ${esc(cc.ref)} — ${esc(cc.title)}</option>`).join("")}</select></div></div>
   <div class="row" style="margin-top:8px"><div class="grow"><label>⚡ تعبئة تلقائية — صنف الأشغال (الأرتيكل المعنيين يطلعوا وحدهم)</label><select id="attb_cat">${Object.entries(WORK_CATS).map(([k,v])=>`<option value="${k}" ${k===(iv.work_cat||"")? "selected" : ""}>${v}</option>`).join("")}</select></div>
   <button class="btn amber" onclick="attBuildAutoFill()">⚡ عبّي الأرتيكل المعنيين</button></div>
-  <div class="row" style="margin-top:8px"><div class="grow"><label>آرتيكل من جدول أسعار العقد (${c? (c.lines||[]).length : 0} بند)</label><select id="attb_line">${lineOpts}</select></div>
+  <div class="row" style="margin-top:8px"><div class="grow"><label>🔎 ابحث بالحرف — اكتب جزء من اسم الأرتيكل ولا الكود</label><input id="attb_q" value="${esc(ATTB.q||"")}" placeholder="مثال: coffret ولا réseau ولا 3002…" oninput="attBuildFilter(this.value)"></div></div>
+  <div class="row" style="margin-top:6px"><div class="grow"><label>آرتيكل من جدول أسعار العقد (<span id="attb_q_n">${(c? (c.lines||[]) : []).filter(l=>attbMatch(l, ATTB.q)).length}</span> / ${c? (c.lines||[]).length : 0} بند)</label><select id="attb_line">${lineOpts}</select></div>
   <button class="btn blue" onclick="attBuildAdd()">+ زيادة للمختار</button></div>
   <div class="row" style="margin-top:6px"><button class="btn sm ghost" onclick="ATTB.showAll = !ATTB.showAll; render()">📋 ${ATTB.showAll? "إخفاء الجدول الكامل" : "عرض كامل أرتيكل العقد بالأسعار — بالوحد بالوحد"}</button></div>
-  ${ATTB.showAll? `<div style="overflow:auto; max-height:320px; border:1px solid #dbe4ef; border-radius:8px; margin-top:6px"><table><tr><th>الكود</th><th>الأرتيكل</th><th>القسم</th><th>الوحدة</th><th>السعر (دج)</th><th></th></tr>${(c? (c.lines||[]) : []).map((l,ix)=>`<tr><td>${esc(l.code||"")}</td><td>${esc(l.designation)}</td><td>${esc(l.section||"MEO")}</td><td>${esc(l.unit||"")}</td><td><b>${fmt(l.price)}</b></td><td><button class="btn sm blue" onclick="attBuildAddIx(${ix})">+ اختيار</button></td></tr>`).join("")}</table></div>` : ""}
+  ${ATTB.showAll? `<div id="attb_allwrap" style="overflow:auto; max-height:320px; border:1px solid #dbe4ef; border-radius:8px; margin-top:6px"><table><tr><th>الكود</th><th>الأرتيكل</th><th>القسم</th><th>الوحدة</th><th>السعر (دج)</th><th></th></tr>${(c? (c.lines||[]) : []).map((l,ix)=> attbMatch(l, ATTB.q)? `<tr><td>${esc(l.code||"")}</td><td>${esc(l.designation)}</td><td>${esc(l.section||"MEO")}</td><td>${esc(l.unit||"")}</td><td><b>${fmt(l.price)}</b></td><td><button class="btn sm blue" onclick="attBuildAddIx(${ix})">+ اختيار</button></td></tr>` : "").join("")}</table></div>` : ""}
   <table style="margin-top:10px"><tr><th>الكود</th><th>الأرتيكل</th><th>القسم</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th>المبلغ</th><th></th></tr>${rows || '<tr><td colspan="8" class="mut">لا آرتيكل بعد — زيد من القائمة فوق ولا يدويًا تحت.</td></tr>'}</table>
   <div class="row" style="margin-top:8px"><div><label>أرتيكل يدوية — الاسم</label><input id="attb_m_des" placeholder="اسم الأرتيكل الجديدة"></div>
   <div><label>الكود</label><input id="attb_m_code" placeholder="اختياري"></div>
