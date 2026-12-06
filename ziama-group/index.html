@@ -2055,19 +2055,25 @@ function vCards(){
 function printFiche(ivid){
   const iv = byId(DB.interventions, ivid); const co = DB.company||{}; const w = iv.workcard||{};
   const t = byId(DB.teams, iv.team_id);
+  const doneMEO = iv.lines.filter(l=>(l.section||"MEO")==="MEO").reduce((a,l)=>a+(+l.qty_done||0)*(+l.price||0),0);
+  const doneFOUR = iv.lines.filter(l=>(l.section||"MEO")==="FOUR").reduce((a,l)=>a+(+l.qty_done||0)*(+l.price||0),0);
+  const totalHT = doneMEO + doneFOUR * 1.15;
+  const hasDone = (doneMEO + doneFOUR) > 0;
   const blank = v => v? esc(v) : "........................";
   const secTable = (section, label)=>{
     const planned = iv.lines.filter(l=>(l.section||"MEO")===section && ((+l.qty_planned||0) > 0 || (+l.qty_done||0) > 0 || (iv.work_cat && lineCat(l) === iv.work_cat)));
     const extra = section === "MEO"? Math.max(2, 8 - planned.length) : Math.max(1, 4 - planned.length);
-    let rows = planned.map(l=>`<tr style="height:36px"><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td></td><td></td></tr>`).join("");
+    let secSum = 0;
+    let rows = planned.map(l=>{ const q = +l.qty_done||0; const m = q * (+l.price||0); if(q > 0) secSum += m;
+      return `<tr style="height:36px"><td>${esc(l.code)}</td><td>${esc(l.designation)}</td><td>${esc(l.unit)}</td><td>${fmt(l.price)}</td><td>${q > 0? fmtQ(q) : ""}</td><td>${q > 0? fmt(m) : ""}</td></tr>`; }).join("");
     for(let i=0;i<extra;i++) rows += `<tr style="height:36px"><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
     return `<p><b>${label}</b></p><table><tr><th>Article</th><th>Description</th><th>UN</th><th>P.UN</th><th>Qtité</th><th>Montant</th></tr>${rows}
-    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td></td></tr></table>`;
+    <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td>${secSum > 0? fmt(section === "FOUR"? secSum * 1.15 : secSum) : ""}</td></tr></table>`;
   };
   printDoc(`<div dir="ltr">
   <div class="doc-head"><img src="logo-256.png"><div>
   <h1>${esc(co.name||"ZIAMA GROUP")} — GasElac</h1><p>${esc(co.address||"")} · ${esc(co.email||"")}</p></div>
-  <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>بطاقة تدخل ميدانية — تُملأ يدويًا<br><b>${esc(iv.ref)}</b></div></div>
+  <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>${hasDone? "بطاقة تدخل ميدانية — معبّأة من المنصة" : "بطاقة تدخل ميدانية — تُملأ يدويًا"}<br><b>${esc(iv.ref)}</b></div></div>
   <div class="kv" style="direction:ltr; text-align:left">
     <div>Numéro (الرقم): <b>${esc(iv.ref)}</b></div>
     <div>Intervention (التدخل): <b>${esc(iv.title)}</b></div>
@@ -2096,7 +2102,7 @@ function printFiche(ivid){
   ${w.materials? `<p>${esc(w.materials)}</p>` : '<p style="border-bottom:1px solid #b9c6d4; height:26px"></p><p style="border-bottom:1px solid #b9c6d4; height:26px"></p>'}
   ${secTable("MEO","A- Mise en œuvre")}
   ${secTable("FOUR","B- Fourniture")}
-  <p style="text-align:right"><b>Total HT de l'intervention: ........................ DA</b></p>
+  <p style="text-align:right"><b>Total HT de l'intervention: ${hasDone? fmt(totalHT) + " DA" : "........................ DA"}</b></p>
   <table style="margin-top:30px; border:none"><tr style="border:none">
     <td style="border:none; text-align:center"><b>L'intervenant</b><br><br>........................</td>
     <td style="border:none; text-align:center"><b>Le client</b><br><br>........................</td>
