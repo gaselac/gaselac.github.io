@@ -483,7 +483,11 @@ function mergeEmployeeFile(){
 mergeEmployeeFile();
 function mergeInvoices(){ let ch = false; (DB.invoices||[]).forEach(f => { if(!f.pay_status){ f.pay_status = "pending"; ch = true; }
   if(f.paid_date === undefined){ f.paid_date = ""; ch = true; } if(f.returned_date === undefined){ f.returned_date = ""; ch = true; }
-  if(f.resent_count === undefined){ f.resent_count = 0; ch = true; } if(f.last_sent_date === undefined){ f.last_sent_date = ""; ch = true; } });
+  if(f.resent_count === undefined){ f.resent_count = 0; ch = true; } if(f.last_sent_date === undefined){ f.last_sent_date = ""; ch = true; }
+  if(!f.kind){ f.kind = "client"; ch = true; } if(f.designation === undefined){ f.designation = ""; ch = true; }
+  if(f.notes === undefined){ f.notes = ""; ch = true; } if(f.party === undefined){ f.party = ""; ch = true; } });
+  if(!DB.seq) DB.seq = {};
+  if(DB.seq.invoice === undefined || isNaN(DB.seq.invoice)) DB.seq.invoice = Math.max(0, ...(DB.invoices||[]).map(x=>+x.id||0)) + 1;
   if(ch) saveDB(); }
 mergeInvoices();
 function mergeExpenses(){ if(!Array.isArray(DB.expenses)) DB.expenses = []; }
@@ -679,7 +683,7 @@ function globalAlerts(){
 }
 function vDashboard(){
   const iv = DB.interventions;
-  const invTotal = DB.invoices.reduce((a,x)=>a+(+x.total_ttc||0),0);
+  const invTotal = DB.invoices.filter(x=>x.kind!=="expense").reduce((a,x)=>a+(+x.total_ttc||0),0);
   const pending = iv.filter(i=>["new","dispatched","in_progress"].includes(i.status)).length;
   const atCtrl = iv.filter(i=>i.status==="at_controller").length;
   const validated = iv.filter(i=>i.status==="validated").length;
@@ -1117,7 +1121,7 @@ function makeInvoice(ivid){
   DB.invoices.push({ id, number:String(id).padStart(3,"0")+"/"+new Date().getFullYear(),
     intervention_id: iv.id, client_id: iv.client_id, date: today(), lines,
     meo_ht: meo, four_ht: four, four_markup: Math.round(four*1.15*100)/100,
-    total_ht: ht, tva_rate: 19, total_tva: tva, total_ttc: ht+tva, status:"صادرة" });
+    total_ht: ht, tva_rate: 19, total_tva: tva, total_ttc: ht+tva, status:"صادرة", kind:"client", designation:"", notes:"", party:"" });
   iv.invoice_id = id; iv.status = "invoiced"; deductStock(iv); saveDB(); VIEW="invoices"; render();
 }
 
@@ -1295,7 +1299,7 @@ function analyzeTender(tid){ const t = byId(DB.tenders, tid); if(!t) return;
   const empN = (DB.employees || []).length;
   const teamN = DB.teams.length, teamMembers = DB.teams.reduce((s,x)=> s + (+x.members || 0), 0);
   const stockN = (DB.stock || []).length;
-  const invTTC = DB.invoices.reduce((s,i)=> s + (+i.total_ttc || 0), 0);
+  const invTTC = DB.invoices.filter(x=>x.kind!=="expense").reduce((s,i)=> s + (+i.total_ttc || 0), 0);
   const docsChecked = TENDER_DOCS.filter((_,ix)=> (t.docs || {})[ix]).length;
   const sAdmin = Math.round(Math.min(100, docsChecked / TENDER_DOCS.length * 70 + (docsN >= 4? 30 : docsN * 7)));
   const sTech = Math.round(Math.min(100, (teamN >= 1? 30 : 0) + Math.min(30, teamMembers * 3) + Math.min(20, empN * 4) + (stockN >= 3? 20 : stockN * 6)));
@@ -1338,7 +1342,7 @@ function printTenderDoc(tid, kind){ const t = byId(DB.tenders, tid); if(!t) retu
   let body = "";
   if(kind === "admin") body = `<table><tr><td><b>المؤسسة</b></td><td>SPA SU ZIAMA GROUP</td></tr><tr><td><b>الصفقة</b></td><td>${esc(t.title)}</td></tr><tr><td><b>الجهة</b></td><td>${esc(t.client || "—")}</td></tr><tr><td><b>آخر أجل</b></td><td>${esc(t.deadline || "—")}</td></tr></table><h3>محتوى الملف الإداري</h3><table>${TENDER_DOCS.map((d,ix)=> `<tr><td>${esc(d)}</td><td>${(t.docs || {})[ix]? "✅ مرفقة" : "—"}</td></tr>`).join("")}</table>`;
   if(kind === "tech") body = `<h3>الوسائل البشرية</h3><p>${esc(t.moyens_h || "—")}</p><h3>الوسائل المادية والعتاد</h3><p>${esc(t.moyens_m || "—")}</p><p>الفرق المسجلة في المنصة: ${DB.teams.length} · الموظفون: ${(DB.employees || []).length}</p>`;
-  if(kind === "fin") body = `<table><tr><td><b>رقم الأعمال</b></td><td>${esc(t.ca || "—")}</td></tr><tr><td><b>البنك</b></td><td>${esc(t.banque || "—")}</td></tr><tr><td><b>الكفالة / الضمان</b></td><td>${esc(t.caution || "—")}</td></tr><tr><td><b>فوترة مثبتة (المنصة)</b></td><td>${fmt(DB.invoices.reduce((s,i)=> s + (+i.total_ttc || 0), 0))} دج TTC</td></tr></table>`;
+  if(kind === "fin") body = `<table><tr><td><b>رقم الأعمال</b></td><td>${esc(t.ca || "—")}</td></tr><tr><td><b>البنك</b></td><td>${esc(t.banque || "—")}</td></tr><tr><td><b>الكفالة / الضمان</b></td><td>${esc(t.caution || "—")}</td></tr><tr><td><b>فوترة مثبتة (المنصة)</b></td><td>${fmt(DB.invoices.filter(x=>x.kind!=="expense").reduce((s,i)=> s + (+i.total_ttc || 0), 0))} دج TTC</td></tr></table>`;
   if(kind === "form") body = `<table>${TENDER_DOCS.map((d,ix)=> `<tr><td>${esc(d)}</td><td>${(t.docs || {})[ix]? "✅ موجودة" : "⬜ مطلوبة"}</td></tr>`).join("")}</table><p>تُلصق هذه القائمة فوق ملف الترشح وتُختم كل وثيقة بختم المؤسسة.</p>`;
   printDoc(`<div dir="rtl">${head}<h2 style="text-align:center">${titles[kind]} — ${esc(t.title)}</h2>${body}<p style="margin-top:24px">حرر ببراقي في ${today()} — SPA SU ZIAMA GROUP</p></div>`); }
 function vTenders(){
@@ -1507,7 +1511,7 @@ function vInvoiceView(){
     <tr><td colspan="5"><b>${section==="MEO"? "Montant HT MEO" : "Montant Fourniture +15%"}</b></td><td><b>${fmt(section==="MEO"? (f.meo_ht||0) : (f.four_markup||0))}</b></td></tr></table>`; };
   return `<div class="card"><h2>🧾 ${L("فاتورة","Facture")} ${esc(f.number)} ${iv? badgeFor(iv) : ""}</h2>
   <div class="kv">
-    <div>${L("التاريخ","Date")} : <b>${esc(f.date)}</b></div><div>${L("المؤسسة","Institution")} : <b>${esc(clientName(f.client_id))}</b></div>
+    <div>${L("التاريخ","Date")} : <b>${esc(f.date)}</b></div><div>${L("المؤسسة","Institution")} : <b>${esc(invParty(f))}</b></div><div>${L("التعيين / البيان","Désignation")} : <b>${esc(invDesignation(f))}</b></div>
     <div>${L("التدخل","Intervention")} : <b>${esc(iv? iv.ref : "—")} — ${esc(iv? iv.title : "")}</b></div><div>${L("العقد","Contrat")} : <b>${esc(c? c.ref : "—")}</b></div>
     <div>${L("رقم الأتاشمو","Numéro d’attachement")} : <b>${esc(iv? (iv.att_no||"—") : "—")}</b></div><div>${L("التذكرة","Ticket")} : <b>${esc(iv? (iv.ticket||"—") : "—")}</b></div>
   </div>
@@ -1523,10 +1527,11 @@ function vInvoiceView(){
     <div><label>${L("مرات إعادة الإرسال","Nombre de renvois")}</label><input value="${+f.resent_count||0}" disabled></div>
     <div><label>${L("آخر إرسال","Dernier envoi")}</label><input value="${esc(f.last_sent_date||"—")}" disabled></div>
   </div>
+  <div style="margin-top:8px"><label>${L("الملاحظات (Observation)","Notes (Observation)")}</label><textarea id="inv_notes" rows="4" style="width:100%">${esc(f.notes||"")}</textarea></div>
   <div class="row" style="margin-top:8px"><button class="btn ok" onclick="saveInvoiceTracking(${f.id})">💾 ${L("حفظ المتابعة","Enregistrer le suivi")}</button>
   <button class="btn ghost" onclick="resendInvoice(${f.id})">📤 ${L("إعادة إرسال (+1)","Renvoyer (+1)")}</button>
   <button class="btn ghost" onclick="setInvoicePending(${f.id})">⏳ ${L("رجوع لانتظار الدفع","Remettre en attente de paiement")}</button></div></div>
-  <div class="row"><button class="btn blue" onclick="printInvoice(${f.id})">🖨 ${L("طباعة الفاتورة","Imprimer la facture")}</button>
+  <div class="row"><button class="btn" onclick="startEditInvoice(${f.id})">✏️ ${L("تعديل الفاتورة","Modifier la facture")}</button> <button class="btn blue" onclick="printInvoice(${f.id})">🖨 ${L("طباعة الفاتورة","Imprimer la facture")}</button>
   ${iv? `<button class="btn" onclick="printAttachement(${iv.id})">📋 ${L("الأتاشمو الممضية","Attachement signé")}</button><button class="btn" onclick="printFiche(${iv.id})">🗂 ${L("بطاقة التدخل","Fiche d’intervention")}</button>` : ""}
   <button class="btn ghost" onclick="VIEW='invoices'; render()">→ ${L("رجوع للفواتير","Retour aux factures")}</button></div></div>`;
 }
@@ -1551,7 +1556,7 @@ function addFund(e){ e.preventDefault(); const f = new FormData(e.target);
   DB.fund.push({ id: (DB.seq.fund = (DB.seq.fund||800) + 1), date: f.get("date")||today(), amount: +f.get("amount")||0, notes: f.get("notes")||"" });
   saveDB(); render(); }
 function delFund(id){ if(!confirm(L("حذف هذا التمويل؟","Supprimer ce financement ?"))) return; DB.fund = DB.fund.filter(x=>x.id!==id); saveDB(); render(); }
-function vAccSummary(){ const inv = DB.invoices||[]; const sumT = arr => arr.reduce((a,f)=>a+(+f.total_ttc||0),0);
+function vAccSummary(){ const inv = (DB.invoices||[]).filter(f=>f.kind !== "expense"); const sumT = arr => arr.reduce((a,f)=>a+(+f.total_ttc||0),0);
   const paid = inv.filter(f=>f.pay_status === "paid"), pend = inv.filter(f=>f.pay_status !== "paid" && f.pay_status !== "returned");
   const ft = fundTotals(); const m = today().slice(0,7); const expM = (DB.expenses||[]).filter(x=>(x.date||"").startsWith(m)).reduce((a,x)=>a+(+x.amount||0),0);
   const tile = (lbl, val) => `<div style="text-align:center;min-width:130px"><div style="font-size:13px;opacity:.8">${lbl}</div><div style="font-size:20px;font-weight:700">${val}</div></div>`;
@@ -1593,7 +1598,7 @@ function vExpenses(){
   const sum = arr => arr.reduce((a,x)=>a+(+x.amount||0),0);
   const direct = list.filter(x=>x.kind==="direct"), indirect = list.filter(x=>x.kind!=="direct");
   const fixed = list.filter(x=>x.nature==="fixed"), variable = list.filter(x=>x.nature!=="fixed");
-  const invAllTTC = DB.invoices.reduce((a,x)=>a+(+x.total_ttc||0),0);
+  const invAllTTC = DB.invoices.filter(x=>x.kind!=="expense").reduce((a,x)=>a+(+x.total_ttc||0),0);
   const rows = [...list].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>{ const iv = x.intervention_id? byId(DB.interventions, x.intervention_id) : null;
     return `<tr><td>${esc(x.date||"")}</td><td><b>${esc(x.label)}</b>${x.notes? `<br><span class="mut">${esc(x.notes)}</span>` : ""}</td><td>${esc(catLabel(x.category||""))}</td>
     <td>${x.kind==="direct"? `<span class="pill info">🎯 ${L("مباشرة","Directe")}</span>` : `<span class="pill warn">🏢 ${L("غير مباشرة","Indirecte")}</span>`}</td>
@@ -1620,8 +1625,7 @@ function vExpenses(){
     <div><label>${L("الطبيعة","Nature")}</label><select name="nature"><option value="variable">🔄 ${L("متغيرة","Variable")}</option><option value="fixed">📌 ${L("ثابتة","Fixe")}</option></select></div>
     <div><label>${L("الفئة","Catégorie")}</label><select name="category">${catOpts}</select></div>
     <div><label>${L("التدخل المرتبط (للمباشرة)","Intervention liée (pour les directes)")}</label><select name="intervention_id"><option value="">— ${L("بلا ربط","Aucune")} —</option>${ivOpts}</select></div>
-    <div class="grow"><label>${L("ملاحظات","Notes")}</label><input name="notes"></div>
-  </div><button class="btn ok" style="margin-top:8px">+ ${L("تسجيل المصروف","Enregistrer la dépense")}</button><div style="margin-top:6px;font-size:13px;opacity:.8">🏦 ${L("يُخصم أوتوماتيكياً من رصيد الصندوق.","Déduit automatiquement du solde de la caisse.")}</div></form></div>
+  </div><div style="margin-top:8px"><label>${L("ملاحظات","Notes")}</label><textarea name="notes" rows="3" style="width:100%"></textarea></div><button class="btn ok" style="margin-top:8px">+ ${L("تسجيل المصروف","Enregistrer la dépense")}</button><div style="margin-top:6px;font-size:13px;opacity:.8">🏦 ${L("يُخصم أوتوماتيكياً من رصيد الصندوق.","Déduit automatiquement du solde de la caisse.")}</div></form></div>
   <div class="card"><h2>📋 ${L("سجل المصاريف","Registre des dépenses")} (${list.length})</h2>
   <div class="row" style="margin-bottom:8px">${[["today","📅 " + L("اليوم","Aujourd’hui")],["week",L("الأسبوع","Semaine")],["half",L("نصف شهر","Quinzaine")],["month",L("الشهر","Mois")],["3m",L("3 أشهر","3 mois")],["6m",L("6 أشهر","6 mois")],["year",L("سنة","Année")],["all",L("الكل","Tout")]].map(([k,l])=>`<button class="btn sm ${EXP_PERIOD===k && !EXP_MONTH? "blue" : "ghost"}" onclick="EXP_PERIOD='${k}'; EXP_MONTH=''; render()">${l}</button>`).join(" ")}</div>
   <div class="row"><div><label>${L("تصفية بالشهر","Filtrer par mois")}</label><select onchange="EXP_MONTH=this.value; render()"><option value="">— ${L("كل الشهور","Tous les mois")} —</option>${months.map(m=>`<option value="${m}" ${m===EXP_MONTH? "selected" : ""}>${m}</option>`).join("")}</select></div></div>
@@ -1652,32 +1656,95 @@ function setInvoiceReturned(id){ const f = byId(DB.invoices, id); if(!f) return;
 function setInvoicePending(id){ const f = byId(DB.invoices, id); if(!f) return; f.pay_status = "pending"; saveDB(); render(); }
 function resendInvoice(id){ const f = byId(DB.invoices, id); if(!f) return; f.resent_count = (+f.resent_count||0) + 1; f.last_sent_date = today(); if(f.pay_status === "returned") f.pay_status = "pending"; saveDB(); render(); }
 function saveInvoiceTracking(id){ const f = byId(DB.invoices, id); if(!f) return; const g = k => (document.getElementById(k)||{}).value||"";
-  f.pay_status = g("inv_pay_status")||"pending"; f.paid_date = g("inv_paid_date"); f.returned_date = g("inv_ret_date"); saveDB(); render(); alert("✅ " + L("تم حفظ متابعة الفاتورة","Suivi de la facture enregistré") + " " + f.number + "."); }
+  f.pay_status = g("inv_pay_status")||"pending"; f.paid_date = g("inv_paid_date"); f.returned_date = g("inv_ret_date"); f.notes = g("inv_notes"); saveDB(); render(); alert("✅ " + L("تم حفظ متابعة الفاتورة","Suivi de la facture enregistré") + " " + f.number + "."); }
+
+let EDIT_INV = null;
+function invDesignation(f){ if(f.designation) return f.designation; const iv = f.intervention_id? byId(DB.interventions, f.intervention_id) : null; if(iv && iv.title) return iv.title; const l0 = (f.lines||[])[0]; return l0? (l0.designation||"") : ""; }
+function invParty(f){ return f.party || clientName(f.client_id); }
+function startEditInvoice(id){ EDIT_INV = id; VIEW = "invoices"; render(); setTimeout(()=>{ const el = document.getElementById("inv-form-card"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); }, 60); }
+function cancelEditInvoice(){ EDIT_INV = null; render(); }
+function saveInvoiceManual(e){ e.preventDefault(); const fd = new FormData(e.target);
+  const number = (fd.get("number")||"").trim();
+  if(number && DB.invoices.some(x => x.number === number && x.id !== EDIT_INV)){ alert("⚠️ " + L("رقم الفاتورة هذا موجود من قبل — بدّل الرقم","Ce numéro de facture existe déjà — changez le numéro") + " (" + number + ")."); return; }
+  const kind = fd.get("kind") === "expense"? "expense" : "client";
+  const ht = +fd.get("ht")||0, rate = (fd.get("tva_rate") === null || fd.get("tva_rate") === "")? 19 : +fd.get("tva_rate");
+  const tva = Math.round(ht * rate) / 100;
+  const base = { kind, number, date: fd.get("date")||today(), designation: (fd.get("designation")||"").trim(),
+    party: (fd.get("party")||"").trim(), client_id: fd.get("client_id")? +fd.get("client_id") : null,
+    pay_status: fd.get("pay_status")||"pending", notes: fd.get("notes")||"" };
+  if(EDIT_INV){ const f = byId(DB.invoices, EDIT_INV); if(!f){ EDIT_INV = null; render(); return; }
+    Object.assign(f, base); if(!f.number) f.number = String(f.id).padStart(3,"0") + "/" + new Date().getFullYear();
+    if(!f.intervention_id){ f.total_ht = ht; f.tva_rate = rate; f.total_tva = tva; f.total_ttc = Math.round((ht + tva)*100)/100; }
+    if(f.pay_status === "paid" && !f.paid_date) f.paid_date = f.date || today();
+    EDIT_INV = null; saveDB(); render(); alert("✅ " + L("تم تحديث الفاتورة","Facture mise à jour") + " " + f.number + "."); return; }
+  const id = uid("invoice");
+  const f = { id, intervention_id: null, lines: [], meo_ht: 0, four_ht: 0, four_markup: 0,
+    total_ht: ht, tva_rate: rate, total_tva: tva, total_ttc: Math.round((ht + tva)*100)/100, status: "صادرة",
+    paid_date: "", returned_date: "", resent_count: 0, last_sent_date: "", ...base };
+  if(!f.number) f.number = String(id).padStart(3,"0") + "/" + new Date().getFullYear();
+  if(f.pay_status === "paid") f.paid_date = f.date || today();
+  DB.invoices.push(f); saveDB(); render(); alert("✅ " + L("تسجلت الفاتورة","Facture enregistrée") + " " + f.number + "."); }
+function delInvoiceManual(id){ const f = byId(DB.invoices, id); if(!f || f.intervention_id) return;
+  if(!confirm(L("حذف هذه الفاتورة؟","Supprimer cette facture ?") + " " + f.number)) return;
+  DB.invoices = DB.invoices.filter(x=>x.id !== id); if(EDIT_INV === id) EDIT_INV = null; saveDB(); render(); }
 
 function vInvoices(){
   const inv = DB.invoices;
-  const pend = inv.filter(f=>f.pay_status !== "paid" && f.pay_status !== "returned");
-  const paid = inv.filter(f=>f.pay_status === "paid");
-  const retd = inv.filter(f=>f.pay_status === "returned");
-  const resent = inv.filter(f=>(+f.resent_count||0) > 0);
+  const cli = inv.filter(f=>f.kind !== "expense");
+  const exp = inv.filter(f=>f.kind === "expense");
+  const pend = cli.filter(f=>f.pay_status !== "paid" && f.pay_status !== "returned");
+  const paid = cli.filter(f=>f.pay_status === "paid");
+  const retd = cli.filter(f=>f.pay_status === "returned");
+  const resent = cli.filter(f=>(+f.resent_count||0) > 0);
   const sum = arr => arr.reduce((a,x)=>a+(+x.total_ttc||0),0);
-  const rows = [...inv].reverse().map(f=>{ const iv=byId(DB.interventions, f.intervention_id);
-    return `<tr><td><b>${esc(f.number)}</b></td><td>${esc(f.date)}</td><td>${esc(clientName(f.client_id))}</td>
-    <td>${esc(iv? iv.ref : "")}</td><td>${fmt(f.total_ht)}</td><td>${fmt(f.total_tva)}</td><td><b>${fmt(f.total_ttc)}</b></td>
+  let f0 = EDIT_INV? byId(DB.invoices, EDIT_INV) : null;
+  if(EDIT_INV && !f0) EDIT_INV = null;
+  const cliOpts = `<option value="">— ${L("بلا ربط","Aucun")} —</option>` + DB.clients.map(c=>`<option value="${c.id}" ${f0 && +f0.client_id === +c.id? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  const form = `<div class="card" id="inv-form-card"><h2>${f0? "✏️ " + L("تحديث الفاتورة","Modifier la facture") + " " + esc(f0.number) : "➕ " + L("إضافة فاتورة","Ajouter une facture")}</h2>
+  <form onsubmit="saveInvoiceManual(event)"><div class="row">
+    <div><label>${L("نوع الفاتورة","Type de facture")}</label><select name="kind"><option value="client" ${!f0 || f0.kind !== "expense"? "selected" : ""}>🧾 ${L("فاتورة زبون (مداخيل)","Facture client (recettes)")}</option><option value="expense" ${f0 && f0.kind === "expense"? "selected" : ""}>💸 ${L("فاتورة مصاريف","Facture de dépenses")}</option></select></div>
+    <div><label>${L("رقم الفاتورة","Numéro de facture")}</label><input name="number" value="${esc(f0? f0.number : "")}" placeholder="${L("يُنشأ أوتوماتيكياً إذا خليتو فارغ","Automatique si vide")}"></div>
+    <div><label>${L("التاريخ","Date")}</label><input name="date" type="date" value="${esc(f0? (f0.date||today()) : today())}"></div>
+    <div class="grow"><label>${L("التعيين / البيان (Désignation)","Désignation")} *</label><input name="designation" required value="${esc(f0? (f0.designation||"") : "")}" placeholder="${L("مثال: أشغال صيانة غاز — نوفمبر، فاتورة مورد كابلات...","Ex. : travaux gaz — novembre, facture fournisseur câbles...")}"></div>
+  </div><div class="row">
+    <div><label>${L("الزبون / المؤسسة","Client / institution")}</label><select name="client_id">${cliOpts}</select></div>
+    <div class="grow"><label>${L("جهة أخرى / مورد","Autre partie / fournisseur")}</label><input name="party" value="${esc(f0? (f0.party||"") : "")}" placeholder="${L("اسم المورد ولا الجهة إذا ماشي في القائمة","Nom du fournisseur ou de la partie si absent de la liste")}"></div>
+    <div><label>${L("المبلغ HT (دج)","Montant HT (DA)")} *</label><input name="ht" type="number" step="0.01" min="0" required value="${f0? (+f0.total_ht||0) : ""}" ${f0 && f0.intervention_id? "disabled" : ""}></div>
+    <div><label>TVA %</label><input name="tva_rate" type="number" step="0.01" min="0" value="${f0? (f0.tva_rate ?? 19) : 19}" ${f0 && f0.intervention_id? "disabled" : ""}></div>
+    <div><label>${L("حالة الفاتورة","État de la facture")}</label><select name="pay_status"><option value="pending" ${!f0 || (f0.pay_status !== "paid" && f0.pay_status !== "returned")? "selected" : ""}>⏳ ${L("في انتظار الدفع","En attente de paiement")}</option><option value="paid" ${f0 && f0.pay_status === "paid"? "selected" : ""}>✅ ${L("مدفوعة","Payée")}</option><option value="returned" ${f0 && f0.pay_status === "returned"? "selected" : ""}>↩️ ${L("راجعة / مرفوضة","Retournée / rejetée")}</option></select></div>
+  </div>
+  <div style="margin-top:8px"><label>${L("الملاحظات (Observation)","Notes (Observation)")}</label><textarea name="notes" rows="4" style="width:100%">${esc(f0? (f0.notes||"") : "")}</textarea></div>
+  <div class="row" style="margin-top:8px"><button class="btn ok">${f0? "💾 " + L("حفظ التحديث","Enregistrer la mise à jour") : "➕ " + L("تسجيل الفاتورة","Enregistrer la facture")}</button>
+  ${f0? `<button type="button" class="btn ghost" onclick="cancelEditInvoice()">✖ ${L("إلغاء التعديل","Annuler la modification")}</button>` : ""}
+  <span class="mut">${L("المبلغ TTC يتحسب أوتوماتيكياً من HT + TVA. فواتير التدخلات: المبالغ تجي من الأتاشمو، والتعديل هنا يخص الرقم والتاريخ والبيان والجهة والحالة والملاحظات.","Le TTC se calcule automatiquement (HT + TVA). Pour les factures d’intervention, les montants viennent de l’attachement ; la modification ici concerne le numéro, la date, la désignation, la partie, l’état et les notes.")}</span></div></form></div>`;
+  const rowCli = f=>{ const iv=byId(DB.interventions, f.intervention_id);
+    return `<tr><td><b>${esc(f.number)}</b></td><td>${esc(f.date)}</td><td>${esc(invParty(f))}</td>
+    <td>${esc(invDesignation(f))}${iv? `<br><span class="mut">${esc(iv.ref)}</span>` : ""}</td><td>${fmt(f.total_ht)}</td><td>${fmt(f.total_tva)}</td><td><b>${fmt(f.total_ttc)}</b></td>
     <td>${payPill(f)}<br><span class="mut">${L("دفع","Paiement")} : ${esc(f.paid_date||"—")} · ${L("رفض","Rejet")} : ${esc(f.returned_date||"—")}<br>${L("إرسال","Envois")} : ${+f.resent_count||0} ${L("مرة","fois")}${f.last_sent_date? " (" + L("آخرها","dernier le") + " " + esc(f.last_sent_date) + ")" : ""}</span></td>
-    <td style="white-space:nowrap"><button class="btn sm alt" onclick="openInvoice(${f.id})">👁 ${L("عرض","Afficher")}</button> <button class="btn sm" onclick="printInvoice(${f.id})">🖨 ${L("طباعة","Imprimer")}</button><br>
-    <button class="btn sm ok" onclick="setInvoicePaid(${f.id})">✅ ${L("دُفعت","Payée")}</button> <button class="btn sm danger" onclick="setInvoiceReturned(${f.id})">↩ ${L("راجعة","Retournée")}</button> <button class="btn sm ghost" onclick="resendInvoice(${f.id})">📤 ${L("إعادة إرسال","Renvoyer")}</button></td></tr>`;}).join("");
+    <td style="white-space:pre-wrap">${esc(f.notes||"")}</td>
+    <td style="white-space:nowrap"><button class="btn sm alt" onclick="openInvoice(${f.id})">👁 ${L("عرض","Afficher")}</button> <button class="btn sm" onclick="printInvoice(${f.id})">🖨 ${L("طباعة","Imprimer")}</button> <button class="btn sm" onclick="startEditInvoice(${f.id})">✏️ ${L("تحديث","Modifier")}</button><br>
+    <button class="btn sm ok" onclick="setInvoicePaid(${f.id})">✅ ${L("دُفعت","Payée")}</button> <button class="btn sm danger" onclick="setInvoiceReturned(${f.id})">↩ ${L("راجعة","Retournée")}</button> <button class="btn sm ghost" onclick="resendInvoice(${f.id})">📤 ${L("إعادة إرسال","Renvoyer")}</button></td></tr>`; };
+  const rowExp = f=>`<tr><td><b>${esc(f.number)}</b></td><td>${esc(f.date)}</td><td>${esc(invParty(f))}</td>
+    <td>${esc(invDesignation(f))}</td><td>${fmt(f.total_ht)}</td><td>${fmt(f.total_tva)}</td><td><b>${fmt(f.total_ttc)}</b></td>
+    <td>${payPill(f)}<br><span class="mut">${L("دفع","Paiement")} : ${esc(f.paid_date||"—")}</span></td>
+    <td style="white-space:pre-wrap">${esc(f.notes||"")}</td>
+    <td style="white-space:nowrap"><button class="btn sm" onclick="startEditInvoice(${f.id})">✏️ ${L("تحديث","Modifier")}</button> ${f.pay_status === "paid"? `<button class="btn sm ghost" onclick="setInvoicePending(${f.id})">⏳ ${L("في الانتظار","En attente")}</button>` : `<button class="btn sm ok" onclick="setInvoicePaid(${f.id})">✅ ${L("دُفعت","Payée")}</button>`} ${!f.intervention_id? `<button class="btn sm danger" onclick="delInvoiceManual(${f.id})">🗑</button>` : ""}</td></tr>`;
+  const rowsCli = [...cli].reverse().map(rowCli).join("");
+  const rowsExp = [...exp].reverse().map(rowExp).join("");
   return `<div class="grid">
-    <div class="stat"><span>🧾 ${L("عدد الفواتير","Nombre de factures")}</span><b>${inv.length}</b></div>
+    <div class="stat"><span>🧾 ${L("فواتير الزبائن","Factures clients")}</span><b>${cli.length}</b></div>
     <div class="stat"><span>⏳ ${L("في انتظار الدفع","En attente de paiement")}</span><b>${pend.length} · ${fmt(sum(pend))} ${L("دج","DA")}</b></div>
     <div class="stat"><span>✅ ${L("مدفوعة","Payées")}</span><b>${paid.length} · ${fmt(sum(paid))} ${L("دج","DA")}</b></div>
     <div class="stat"><span>↩️ ${L("راجعة / مرفوضة","Retournées / rejetées")}</span><b>${retd.length} · ${fmt(sum(retd))} ${L("دج","DA")}</b></div>
+    <div class="stat"><span>💸 ${L("فواتير المصاريف","Factures de dépenses")}</span><b>${exp.length} · ${fmt(sum(exp))} ${L("دج","DA")}</b></div>
     <div class="stat"><span>📤 ${L("أُعيد إرسالها","Renvoyées")}</span><b>${resent.length} ${L("فاتورة","facture(s)")}</b></div>
   </div>
-  <div class="card"><h2>${L("الفواتير المطابقة","Factures conformes")} (${inv.length})</h2>
-  ${inv.length? `<table><tr><th>${L("الرقم","Numéro")}</th><th>${L("التاريخ","Date")}</th><th>${L("المؤسسة","Institution")}</th><th>${L("التدخل","Intervention")}</th><th>HT</th><th>TVA 19%</th><th>TTC (${L("دج","DA")})</th><th>${L("حالة الدفع والمتابعة","État de paiement et suivi")}</th><th></th></tr>${rows}</table>`:`<div class="empty">${L("لا توجد فواتير بعد — تُنشأ من تدخل «متحقق منه».","Aucune facture pour le moment — elles se créent depuis une intervention « vérifiée ».")}</div>`}</div>`;
+  ${form}
+  <div class="card"><h2>🧾 ${L("جدول فواتير الزبائن — المداخيل","Tableau des factures clients — recettes")} (${cli.length})</h2>
+  ${cli.length? `<table><tr><th>${L("رقم الفاتورة","Numéro")}</th><th>${L("التاريخ","Date")}</th><th>${L("المؤسسة","Institution")}</th><th>${L("التعيين / البيان","Désignation")}</th><th>HT</th><th>TVA</th><th>TTC (${L("المداخيل","recettes")} — ${L("دج","DA")})</th><th>${L("الحالة","État")}</th><th>${L("ملاحظات","Notes")}</th><th></th></tr>${rowsCli}</table>`:`<div class="empty">${L("لا توجد فواتير زبائن بعد — تُنشأ من تدخل «متحقق منه» ولا من نموذج «إضافة فاتورة» اللي فوق.","Aucune facture client pour le moment — elles se créent depuis une intervention « vérifiée » ou via le formulaire « Ajouter une facture » ci-dessus.")}</div>`}</div>
+  <div class="card"><h2>💸 ${L("جدول فواتير المصاريف","Tableau des factures de dépenses")} (${exp.length})</h2>
+  ${exp.length? `<table><tr><th>${L("رقم الفاتورة","Numéro")}</th><th>${L("التاريخ","Date")}</th><th>${L("المورد / الجهة","Fournisseur / partie")}</th><th>${L("التعيين / البيان","Désignation")}</th><th>HT</th><th>TVA</th><th>TTC (${L("المصاريف","dépenses")} — ${L("دج","DA")})</th><th>${L("الحالة","État")}</th><th>${L("ملاحظات","Notes")}</th><th></th></tr>${rowsExp}</table>`:`<div class="empty">${L("لا فواتير مصاريف مسجلة بعد — زيدوها من نموذج «إضافة فاتورة» اللي فوق بنوع «فاتورة مصاريف».","Aucune facture de dépenses enregistrée — ajoutez-la via le formulaire « Ajouter une facture » ci-dessus, type « Facture de dépenses ».")}</div>`}</div>`;
 }
-
 /* ============ Stock ============ */
 function custodyRows(){
   const gs = custodyGroups();
@@ -2015,11 +2082,11 @@ function printInvoice(fid){
   RC: ${esc(co.rc||"")} · NIF: ${esc(co.nif||"")} · NIS: ${esc(co.nis||"")} · AI: ${esc(co.ai||"")}<br>
   RIB: ${esc(co.rib||"")} · Tél/Fax: ${esc(co.tel||"")} · Mob: ${esc(co.mob||"")} · ${esc(co.email||"")}</p></div></div>
   <div class="kv" style="direction:ltr; text-align:left">
-    <div>Client: <b>${esc(cl? cl.name:"")}</b></div>
+    <div>Client: <b>${esc(f.party || (cl? cl.name : ""))}</b></div>
     <div>Adresse: <b>${esc(cl? (cl.address||""):"")}</b></div>
     <div>${cl && (cl.nif || cl.nis || cl.ai || cl.rc)? `NIF: <b>${esc(cl.nif||"")}</b> · NIS: <b>${esc(cl.nis||"")}</b> · AI: <b>${esc(cl.ai||"")}</b> · RC: <b>${esc(cl.rc||"")}</b>` : esc(cl? (cl.ids||""):"")}</div>
     ${cl && cl.phone? `<div>Tél: <b>${esc(cl.phone)}</b></div>` : ""}
-    <div>Objet: <b>${esc(iv? iv.title:"")}</b></div>
+    <div>Objet: <b>${esc(f.designation || (iv? iv.title : ""))}</b></div>
   </div>
   <h2 style="text-align:center; color:#0a2540">FACTURE ${esc(f.number)} — ${esc(f.date)}</h2>
   ${secTable("MEO","A- MISE EN ŒUVRE")}
