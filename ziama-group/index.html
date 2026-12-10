@@ -6,7 +6,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#07333f">
 <link rel="apple-touch-icon" href="logo-192.png">
-<title>GasElac — منصة تسيير التدخلات | غاز وكهرباء</title>
+<title>Gaz Elec — منصة تسيير التدخلات | غاز وكهرباء</title>
 <link rel="icon" href="logo-256.png">
 <style>
 :root{
@@ -138,7 +138,7 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--cyan); 
 </head>
 <body>
 <header>
-  <img src="logo-256.png" alt="GasElac">
+  <img src="logo-256.png" alt="Gaz Elec">
   <div class="brand">
     <h1>Gas<span>Elac</span></h1>
     <p data-i18n="brand_sub">منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات</p>
@@ -167,8 +167,8 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--cyan); 
 <main id="app"></main>
 <div id="lockScreen" style="display:none; position:fixed; inset:0; background:linear-gradient(135deg,#052a33 0%, #0a4a5a 60%, #0e7c99 130%); z-index:999; align-items:center; justify-content:center">
   <div style="background:#fff; border-radius:20px; padding:28px; width:min(92vw,360px); text-align:center; box-shadow:0 24px 60px -18px rgba(0,0,0,.45)">
-    <img src="logo-256.png" style="width:72px; height:72px" alt="GasElac">
-    <h2 style="margin:8px 0 2px">GasElac — ZIAMA GROUP</h2>
+    <img src="logo-256.png" style="width:72px; height:72px" alt="Gaz Elec">
+    <h2 style="margin:8px 0 2px">Gaz Elec — ZIAMA GROUP</h2>
     <p class="mut" id="lockMsg">أدخل رمز الدخول باش تفتح المنصة</p>
     <input id="lockPin" type="password" inputmode="numeric" placeholder="رمز الدخول" data-i18n-ph="lock_pin_ph" style="width:100%; padding:12px; font-size:17px; text-align:center; border:1px solid #bcd8de; border-radius:12px" onkeydown="if(event.key==='Enter') unlockTry()">
     <button class="btn ok" style="width:100%; margin-top:12px; padding:12px" onclick="unlockTry()" data-i18n="lock_enter">🔓 دخول</button>
@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--cyan); 
    technical designations are never translated. */
 const I18N = {
   ar: {
-    doc_title: "GasElac — منصة تسيير التدخلات | غاز وكهرباء",
+    doc_title: "Gaz Elec — منصة تسيير التدخلات | غاز وكهرباء",
     brand_sub: "منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات",
     hdr_install: "📥 تنزيل التطبيق",
     hdr_companies: "🏢 الشركات",
@@ -228,7 +228,7 @@ const I18N = {
     alerts_more: "أخرى — اضغط لعرض الكل في لوحة القيادة"
   },
   fr: {
-    doc_title: "GasElac — Plateforme de gestion des interventions | Gaz & Électricité",
+    doc_title: "Gaz Elec — Plateforme de gestion des interventions | Gaz & Électricité",
     brand_sub: "Plateforme de gestion des interventions de maintenance et d'installation — gaz et électricité pour les institutions",
     hdr_install: "📥 Installer l'application",
     hdr_companies: "🏢 Entreprises",
@@ -292,7 +292,7 @@ document.addEventListener("DOMContentLoaded", applyLangStatic);
 </script>
 
 <script>
-/* ============ GasElac v1 — data (localStorage) ============ */
+/* ============ Gaz Elec v1 — data (localStorage) ============ */
 const DB_KEY = "gaselac_db_v1";
 let DB = loadDB();
 const HOSTED_DOCS = [
@@ -379,7 +379,7 @@ function loadDB(){
 }
 function seedDB(){
   return {
-  company:{ name:"SPASU ZIAMA GROUP", brand:"GasElac", address:"Lot N°02 Bis Baraki, Alger",
+  company:{ name:"SPASU ZIAMA GROUP", brand:"Gaz Elec", address:"Lot N°02 Bis Baraki, Alger",
     rc:"16/00-1203867 B 23", nif:"00231612038671916001", nis:"002316140307754001", ai:"16140102925",
     rib:"001 00636 0300000454/59", tel:"023 90 68 77", mob:"0660 03 59 37 — 0551 46 51 51",
     email:"ziamagroup.sg@gmail.com", capital:"31 000 000 DA" },
@@ -521,6 +521,7 @@ function mergeFund(){ if(!Array.isArray(DB.fund)) DB.fund = []; }
 mergeFund();
 function mergeTreasury(){ if(!Array.isArray(DB.cash_closings)) DB.cash_closings=[]; if(!Array.isArray(DB.cash_audit)) DB.cash_audit=[]; }
 mergeTreasury();
+(function(){ try{ if(DB.company && /gaselac/i.test(DB.company.brand||"")){ DB.company.brand="Gaz Elec"; saveDB(); } }catch(e){} })();
 function mergeContractTypes(){
   (DB.contracts||[]).forEach(c => { if(!c.type) c.type = /gaz/i.test((c.ref||"") + " " + (c.title||"")) ? "gaz" : "elec"; });
 }
@@ -1108,7 +1109,7 @@ function dispatchWA(ivid){
   const iv = byId(DB.interventions, ivid); const team = byId(DB.teams, iv.team_id);
   if(!team || !team.whatsapp){ alert(L("الفرقة بلا رقم واتساب.","L’équipe n’a pas de numéro WhatsApp.")); return; }
   const lines = iv.lines.filter(l=>(+l.qty_planned)>0).map(l=>`• ${l.designation} — كمية مخططة: ${l.qty_planned} ${l.unit}`).join("\n");
-  const msg = `🔧 GasElac — مهمة تدخل جديدة\nالمرجع: ${iv.ref}\nالتدخل: ${iv.title}\nالمؤسسة: ${clientName(iv.client_id)}\nالموقع: ${iv.site||"—"}\nتاريخ الطلب: ${iv.date_asked||"—"}\n\nبنود الأتاشمو:\n${lines||"• (تُحدد الكميات في الموقع)"}\n\nعند إتمام الأشغال، املؤوا بطاقة العملية وأرجعوها للمكتب.`;
+  const msg = `🔧 Gaz Elec — مهمة تدخل جديدة\nالمرجع: ${iv.ref}\nالتدخل: ${iv.title}\nالمؤسسة: ${clientName(iv.client_id)}\nالموقع: ${iv.site||"—"}\nتاريخ الطلب: ${iv.date_asked||"—"}\n\nبنود الأتاشمو:\n${lines||"• (تُحدد الكميات في الموقع)"}\n\nعند إتمام الأشغال، املؤوا بطاقة العملية وأرجعوها للمكتب.`;
   window.open("https://wa.me/"+team.whatsapp+"?text="+encodeURIComponent(msg), "_blank");
   iv.status = "dispatched"; saveDB(); render();
 }
@@ -2143,12 +2144,12 @@ function stockDelete(id){
 /* ============ Print documents ============ */
 function docHead(title){
   return `<div class="doc"><div class="doc-head"><img src="logo-256.png"><div>
-  <h1>GasElac — غاز إيلاك</h1><p>صيانة وتركيب شبكات الغاز والكهرباء للمؤسسات</p></div>
+  <h1>Gaz Elec — غاز إليك</h1><p>صيانة وتركيب شبكات الغاز والكهرباء للمؤسسات</p></div>
   <div style="flex:1"></div><div><b>${title}</b></div></div>`;
 }
 function printDoc(html){
   const w = window.open("", "_blank");
-  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>GasElac</title>
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>Gaz Elec</title>
   <style>body{font-family:'Segoe UI',Tahoma,Arial; color:#16283c; padding:24px} table{width:100%; border-collapse:collapse; font-size:14px}
   th,td{border:1px solid #b9c6d4; padding:8px; text-align:right} th{background:#eef2f7}
   .doc-head{display:flex; align-items:center; gap:14px; border-bottom:3px solid #f5a623; padding-bottom:10px; margin-bottom:14px}
@@ -2157,7 +2158,7 @@ function printDoc(html){
   .ptool{display:flex; align-items:center; gap:14px; background:#0a2540; color:#fff; padding:10px 14px; border-radius:10px; margin-bottom:16px; font-family:'Segoe UI',Tahoma,Arial}
   .ptool button{background:#f5a623; color:#16283c; border:none; font-weight:800; font-size:15px; padding:9px 18px; border-radius:8px; cursor:pointer}
   @media print{ .ptool{display:none!important} body{padding:0} }</style></head>
-  <body><div class="ptool"><button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>معاينة الوثيقة — راجعها أولًا، ثم اطبعها أو احفظها PDF من الزر</span></div>${html}<!-- GasElac v74 treasury 20261210 -->
+  <body><div class="ptool"><button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>معاينة الوثيقة — راجعها أولًا، ثم اطبعها أو احفظها PDF من الزر</span></div>${html}<!-- Gaz Elec v75 rename 20261210 -->
 </body></html>`);
   w.document.close();
 }
@@ -2336,7 +2337,7 @@ function printFiche(ivid){
   };
   printDoc(`<div dir="ltr">
   <div class="doc-head"><img src="logo-256.png"><div>
-  <h1>${esc(co.name||"ZIAMA GROUP")} — GasElac</h1><p>${esc(co.address||"")} · ${esc(co.email||"")}</p></div>
+  <h1>${esc(co.name||"ZIAMA GROUP")} — Gaz Elec</h1><p>${esc(co.address||"")} · ${esc(co.email||"")}</p></div>
   <div style="flex:1"></div><div><b>FICHE D'INTERVENTION</b><br>${hasDone? "بطاقة تدخل ميدانية — معبّأة من المنصة" : "بطاقة تدخل ميدانية — تُملأ يدويًا"}<br><b>${esc(iv.ref)}</b></div></div>
   <div class="kv" style="direction:ltr; text-align:left">
     <div>Numéro (الرقم): <b>${esc(iv.ref)}</b></div>
@@ -2625,7 +2626,7 @@ function delIvLine(ivid, ix){ const iv = byId(DB.interventions, ivid); if(!iv) r
 function exportDB(){
   const a = document.createElement("a");
   a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(DB, null, 1));
-  a.download = "gaselac-backup-" + today() + ".json"; a.click();
+  a.download = "gaz-elec-backup-" + today() + ".json"; a.click();
 }
 function importDB(ev){
   const file = ev.target.files[0]; if(!file) return;
