@@ -519,6 +519,8 @@ mergeSuppliers();
 mergeExpenses();
 function mergeFund(){ if(!Array.isArray(DB.fund)) DB.fund = []; }
 mergeFund();
+function mergeTreasury(){ if(!Array.isArray(DB.cash_closings)) DB.cash_closings=[]; if(!Array.isArray(DB.cash_audit)) DB.cash_audit=[]; }
+mergeTreasury();
 function mergeContractTypes(){
   (DB.contracts||[]).forEach(c => { if(!c.type) c.type = /gaz/i.test((c.ref||"") + " " + (c.title||"")) ? "gaz" : "elec"; });
 }
@@ -1574,7 +1576,92 @@ function addExpense(e){ e.preventDefault(); const f = new FormData(e.target);
   saveDB(); render(); }
 function delExpense(id){ if(!confirm(L("حذف هذا المصروف؟","Supprimer cette dépense ?"))) return; DB.expenses = DB.expenses.filter(x=>x.id!==id); saveDB(); render(); }
 /* ===== Cashbox (الصندوق) — funded manually, expenses deduct automatically ===== */
-function fundTotals(){ const fin = (DB.fund||[]).reduce((a,x)=>a+(+x.amount||0),0); const exp = (DB.expenses||[]).reduce((a,x)=>a+(+x.amount||0),0); return { fin, exp, bal: fin - exp }; }
+/* ===== v74 Treasury / الخزينة — single line: DB.fund = every inflow, DB.expenses = every outflow ===== */
+const TR_ACCOUNTS = [["caisse","الصندوق — نقد","Caisse — espèces"],["banque","البنك BNA","Banque BNA"],["ccp","البريد CCP","CCP / Poste"]];
+const TR_METHODS = [["cash","نقد","Espèces"],["virement","تحويل بنكي","Virement"],["cheque","شيك","Chèque"],["ccp","CCP","CCP"],["carte","بطاقة","Carte"],["autre","أخرى","Autre"]];
+const TR_CATS_IN = ["رصيد افتتاحي","تمويل الشريك/المدير","قبض فاتورة زبون","تحويل بين الحسابات","استرجاع/تعويض","قرض/تسهيل","مدخول آخر"];
+let TRF = {q:"",account:"",dir:"",cat:"",from:"",to:"",status:""};
+function trAcc(k){ const a=TR_ACCOUNTS.find(x=>x[0]===(k||"caisse")); return a? L(a[1],a[2]) : (k||"caisse"); }
+function trMeth(k){ const a=TR_METHODS.find(x=>x[0]===k); return a? L(a[1],a[2]) : (k||"—"); }
+function trApproved(x){ return (x.status||"approved") === "approved"; }
+function trAudit(action, detail){ if(!Array.isArray(DB.cash_audit)) DB.cash_audit=[]; DB.cash_audit.push({at:new Date().toISOString(), action, detail:String(detail||"")}); }
+function trProject(id){ if(!id) return L("عام / الإدارة","Général / administration"); const iv=byId(DB.interventions,id); return iv? (iv.ref+" — "+iv.title) : ("#"+id); }
+function treasuryLedger(){
+  const ins=(DB.fund||[]).map(x=>({src:"fund",id:x.id,dir:"in",date:x.date||"",account:x.account||"caisse",amount:+x.amount||0,
+    label:x.label||x.notes||L("تمويل الصندوق","Financement de la caisse"),category:x.category||"تمويل الشريك/المدير",party:x.party||"",ref:x.ref||"",
+    method:x.method||"cash",invoice_id:x.invoice_id||null,intervention_id:x.intervention_id||null,notes:x.notes||"",by:x.recorded_by||"",approved_by:x.approved_by||"",
+    status:x.status||"approved",cleared:!!x.cleared,attachment:x.attachment||null,attachment_name:x.attachment_name||""}));
+  const outs=(DB.expenses||[]).map(x=>({src:"expense",id:x.id,dir:"out",date:x.date||"",account:x.account||"caisse",amount:+x.amount||0,
+    label:x.label||"",category:x.category||"أخرى",party:x.party||"",ref:x.ref||"",method:x.method||"cash",invoice_id:x.invoice_id||null,
+    intervention_id:x.intervention_id||null,notes:x.notes||"",by:x.recorded_by||"",approved_by:x.approved_by||"",status:x.status||"approved",
+    cleared:!!x.cleared,attachment:x.attachment||null,attachment_name:x.attachment_name||""}));
+  return [...ins,...outs].sort((a,b)=>(a.date||"").localeCompare(b.date||"") || a.id-b.id);
+}
+function trBalance(account, upto){ return treasuryLedger().filter(x=>trApproved(x)&&(!account||x.account===account)&&(!upto||(x.date||"")<=upto))
+  .reduce((a,x)=>a+(x.dir==="in"?x.amount:-x.amount),0); }
+function fundTotals(){ const led=treasuryLedger().filter(trApproved);
+  const fin=led.filter(x=>x.dir==="in").reduce((a,x)=>a+x.amount,0), exp=led.filter(x=>x.dir==="out").reduce((a,x)=>a+x.amount,0);
+  return {fin,exp,bal:fin-exp}; }
+function trInvoiceSettled(fid, dir){ return treasuryLedger().filter(x=>trApproved(x)&&x.invoice_id===fid&&x.dir===dir).reduce((a,x)=>a+x.amount,0); }
+function trRefreshInvoice(fid){ const f=byId(DB.invoices,fid); if(!f) return; const dir=f.kind==="expense"?"out":"in";
+  const got=trInvoiceSettled(fid,dir); if(got>0 && got+0.01 >= (+f.total_ttc||0)){ f.pay_status="paid"; f.paid_date=f.paid_date||today(); }
+  else if(got>0){ f.pay_status="pending"; f.partial_paid=got; } }
+function trFind(src,id){ return (src==="fund"?DB.fund:DB.expenses).find(x=>x.id===+id); }
+function trToggleCleared(src,id){ const x=trFind(src,id); if(!x)return; x.cleared=!x.cleared; trAudit(x.cleared?"مطابقة":"إلغاء مطابقة",src+" #"+id+" "+(x.amount||"")); saveDB(); render(); }
+function trApprove(src,id){ const x=trFind(src,id); if(!x)return; x.status="approved"; x.approved_by=x.approved_by||L("المحاسب","Comptable");
+  trAudit("مصادقة",src+" #"+id+" "+(x.amount||"")); if(x.invoice_id) trRefreshInvoice(x.invoice_id); saveDB(); render(); }
+function trDelete(src,id){ const x=trFind(src,id); if(!x)return;
+  if(!confirm(L("حذف هذه الحركة؟ يبقى أثرها في سجل التدقيق.","Supprimer ce mouvement ? Il restera dans la piste d'audit.")))return;
+  trAudit("حذف",src+" #"+id+" | "+(x.date||"")+" | "+(x.label||x.notes||"")+" | "+(x.amount||0)+" دج");
+  if(src==="fund") DB.fund=DB.fund.filter(y=>y.id!==+id); else DB.expenses=DB.expenses.filter(y=>y.id!==+id);
+  if(x.invoice_id){ const f=byId(DB.invoices,x.invoice_id); if(f && trInvoiceSettled(x.invoice_id, f.kind==="expense"?"out":"in") < (+f.total_ttc||0)-0.01) f.pay_status="pending"; }
+  saveDB(); render(); }
+function addTreasury(e){ e.preventDefault(); const form=e.target, f=new FormData(form);
+  const dir=f.get("dir"), amount=+f.get("amount")||0, invoice_id=f.get("invoice_id")?+f.get("invoice_id"):null;
+  if(amount<=0) return;
+  const inv=invoice_id?byId(DB.invoices,invoice_id):null;
+  if(inv){ const want=inv.kind==="expense"?"out":"in";
+    if(dir!==want){ alert(L("هذه الفاتورة ما توافقش اتجاه الحركة: فاتورة الزبون قبض، وفاتورة المورد دفع.","Cette facture ne correspond pas au sens du mouvement.")); return; }
+    const already=trInvoiceSettled(invoice_id,dir);
+    if(already+amount > (+inv.total_ttc||0)+0.01){ alert("⚠️ "+L("المبلغ يفوق الباقي من الفاتورة","Le montant dépasse le reste de la facture")+" "+inv.number+" — "+L("الباقي","Reste")+" "+fmt((+inv.total_ttc||0)-already)+" "+L("دج","DA")); return; } }
+  const dup=treasuryLedger().some(x=>x.dir===dir&&x.date===(f.get("date")||today())&&Math.abs(x.amount-amount)<0.01&&f.get("ref")&&x.ref===f.get("ref"));
+  if(dup && !confirm(L("كاين حركة بنفس التاريخ والمبلغ والمرجع — متأكد ماشي تكرار؟","Un mouvement identique existe déjà — sûr que ce n'est pas un doublon ?"))) return;
+  const base={date:f.get("date")||today(),amount,account:f.get("account")||"caisse",category:f.get("category")||"",party:(f.get("party")||"").trim()||(inv?invParty(inv):""),
+    ref:(f.get("ref")||"").trim()||(inv?inv.number:""),method:f.get("method")||"cash",invoice_id,intervention_id:f.get("intervention_id")?+f.get("intervention_id"):(inv?inv.intervention_id||null:null),
+    notes:f.get("notes")||"",recorded_by:(f.get("recorded_by")||"").trim(),approved_by:(f.get("approved_by")||"").trim(),status:f.get("status")||"approved",cleared:false};
+  const file=form.querySelector('input[name=attachment]').files[0];
+  const commit=(att,attName)=>{
+    if(att){ base.attachment=att; base.attachment_name=attName; }
+    if(dir==="transfer"){ const to=f.get("to_account")||"banque"; if(to===base.account){ alert(L("اختار حساب وصول مختلف.","Choisissez un compte de destination différent.")); return; }
+      const tid="TRF-"+Date.now();
+      DB.expenses.push(Object.assign({},base,{id:(DB.seq.exp=(DB.seq.exp||700)+1),label:(f.get("label")||"").trim()||L("تحويل بين الحسابات","Transfert entre comptes"),category:"تحويل بين الحسابات",kind:"indirect",nature:"variable",ref:base.ref||tid,invoice_id:null}));
+      DB.fund.push(Object.assign({},base,{id:(DB.seq.fund=(DB.seq.fund||800)+1),account:to,label:(f.get("label")||"").trim()||L("تحويل بين الحسابات","Transfert entre comptes"),category:"تحويل بين الحسابات",ref:base.ref||tid,invoice_id:null}));
+      trAudit("تحويل",base.account+" → "+to+" | "+amount+" دج");
+    } else if(dir==="in"){ DB.fund.push(Object.assign({},base,{id:(DB.seq.fund=(DB.seq.fund||800)+1),label:(f.get("label")||"").trim()||(inv?L("قبض فاتورة","Encaissement facture")+" "+inv.number:L("دخول","Entrée"))}));
+      trAudit("دخول",(f.get("label")||"")+" | "+amount+" دج | "+base.account);
+    } else { DB.expenses.push(Object.assign({},base,{id:(DB.seq.exp=(DB.seq.exp||700)+1),label:(f.get("label")||"").trim()||(inv?L("دفع فاتورة مورد","Paiement fournisseur")+" "+inv.number:L("خروج","Sortie")),kind:base.intervention_id?"direct":"indirect",nature:"variable"}));
+      trAudit("خروج",(f.get("label")||"")+" | "+amount+" دج | "+base.account); }
+    if(invoice_id && base.status==="approved") trRefreshInvoice(invoice_id);
+    saveDB(); render(); };
+  if(file){ if(file.size>1500000){ alert(L("المرفق أكبر من 1.5MB — صغّرو ولا سجل بلا مرفق.","Pièce jointe > 1,5 Mo.")); return; }
+    const r=new FileReader(); r.onload=()=>commit(r.result,file.name); r.readAsDataURL(file); } else commit(null,"");
+}
+function addCashClosing(e){ e.preventDefault(); const f=new FormData(e.target); const account=f.get("account")||"caisse", date=f.get("date")||today(), counted=+f.get("counted")||0;
+  const book=trBalance(account,date);
+  if(!Array.isArray(DB.cash_closings)) DB.cash_closings=[];
+  DB.cash_closings.push({id:(DB.seq.closing=(DB.seq.closing||900)+1),account,date,period:f.get("period")||"day",book,counted,variance:Math.round((counted-book)*100)/100,by:(f.get("by")||"").trim(),notes:f.get("notes")||""});
+  trAudit("إقفال/جرد",account+" "+date+" | دفتر "+book+" | مجرود "+counted+" | فارق "+(counted-book)); saveDB(); render(); }
+function trFiltered(){ return treasuryLedger().filter(x=>(!TRF.account||x.account===TRF.account)&&(!TRF.dir||x.dir===TRF.dir)&&(!TRF.cat||x.category===TRF.cat)
+  &&(!TRF.status||x.status===TRF.status)&&(!TRF.from||x.date>=TRF.from)&&(!TRF.to||x.date<=TRF.to)
+  &&(!TRF.q||(x.label+" "+x.party+" "+x.ref+" "+x.notes+" "+x.category).toLowerCase().includes(TRF.q.toLowerCase()))); }
+function trExportCSV(){ const rows=[["date","compte","sens","libelle","categorie","projet","tiers","reference","methode","montant","statut","rapproche","saisi_par","approuve_par","notes"]];
+  trFiltered().forEach(x=>rows.push([x.date,x.account,x.dir,x.label,x.category,trProject(x.intervention_id),x.party,x.ref,x.method,x.dir==="in"?x.amount:-x.amount,x.status,x.cleared?"oui":"non",x.by,x.approved_by,x.notes]));
+  const csv="\ufeff"+rows.map(r=>r.map(c=>'"'+String(c??"").replace(/"/g,'""')+'"').join(";")).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})); a.download="tresorerie-ziama-"+today()+".csv"; a.click(); }
+function trGroupTable(title, keyFn){ const m={}; treasuryLedger().filter(trApproved).forEach(x=>{ const k=keyFn(x)||"—"; m[k]=m[k]||{i:0,o:0,n:0}; x.dir==="in"?m[k].i+=x.amount:m[k].o+=x.amount; m[k].n++; });
+  const rows=Object.entries(m).sort((a,b)=>(b[1].i+b[1].o)-(a[1].i+a[1].o)).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td style="color:#087f3d">${fmt(v.i)}</td><td style="color:#c22">${fmt(v.o)}</td><td><b>${fmt(v.i-v.o)}</b></td></tr>`).join("");
+  return `<details><summary><b>${title}</b></summary><table><tr><th></th><th>${L("حركات","Mouvements")}</th><th>${L("دخول","Entrées")}</th><th>${L("خروج","Sorties")}</th><th>${L("الصافي","Net")}</th></tr>${rows||`<tr><td colspan="5">—</td></tr>`}</table></details>`; }
+
 function addFund(e){ e.preventDefault(); const f = new FormData(e.target);
   DB.fund.push({ id: (DB.seq.fund = (DB.seq.fund||800) + 1), date: f.get("date")||today(), amount: +f.get("amount")||0, notes: f.get("notes")||"" });
   saveDB(); render(); }
@@ -1591,21 +1678,107 @@ function vAccSummary(){ const inv = (DB.invoices||[]).filter(f=>f.kind !== "expe
   ${tile("💸 " + L("مصاريف هذا الشهر","Dépenses de ce mois"), fmt(expM) + " " + L("دج","DA"))}
   ${tile("💸 " + L("مجموع المصاريف","Total des dépenses"), fmt(ft.exp) + " " + L("دج","DA"))}
   </div></div>`; }
-function vCashbox(){ const t = fundTotals(); const rows = [...(DB.fund||[])].sort((a,b)=>((b.date||"").localeCompare(a.date||"") || b.id - a.id)).map(x=>`<tr><td>${x.date||""}</td><td>${fmt(x.amount)}</td><td>${esc(x.notes||"")}</td><td><button class="btn sm danger" onclick="delFund(${x.id})">🗑</button></td></tr>`).join("");
-  return `<div class="card"><h2>🏦 ${L("الصندوق","Caisse")}</h2>
-  <div class="row">
-    <div class="grow" style="text-align:center"><div style="font-size:13px;opacity:.8">${L("رصيد الصندوق الحالي","Solde actuel de la caisse")}</div><div style="font-size:30px;font-weight:800;${t.bal < 0? "color:#d33" : ""}">${fmt(t.bal)} ${L("دج","DA")}</div></div>
-    <div style="text-align:center"><div style="font-size:13px;opacity:.8">${L("مجموع التمويلات","Total des financements")}</div><div style="font-size:19px;font-weight:700">${fmt(t.fin)} ${L("دج","DA")}</div></div>
-    <div style="text-align:center"><div style="font-size:13px;opacity:.8">${L("مجموع المصاريف","Total des dépenses")}</div><div style="font-size:19px;font-weight:700">${fmt(t.exp)} ${L("دج","DA")}</div></div>
+function vCashbox(){ const t=fundTotals(), led=treasuryLedger(), list=trFiltered();
+  const da=L("دج","DA");
+  const accTiles=TR_ACCOUNTS.map(([k])=>{ const b=trBalance(k); return `<div class="stat"><span>${k==="caisse"?"💵":k==="banque"?"🏦":"📮"} ${trAcc(k)}</span><b style="${b<0?"color:#d33":""}">${fmt(b)} ${da}</b></div>`; }).join("");
+  const unlinkedPaid=(DB.invoices||[]).filter(f=>f.pay_status==="paid"&&trInvoiceSettled(f.id,f.kind==="expense"?"out":"in")===0);
+  const openClient=(DB.invoices||[]).filter(f=>f.kind!=="expense"&&f.pay_status!=="paid"&&f.pay_status!=="returned");
+  const openSup=(DB.invoices||[]).filter(f=>f.kind==="expense"&&f.pay_status!=="paid");
+  const missing=led.filter(x=>trApproved(x)&&!x.attachment&&!x.ref);
+  const pending=led.filter(x=>!trApproved(x));
+  const uncleared=led.filter(x=>trApproved(x)&&!x.cleared);
+  const alerts=[];
+  TR_ACCOUNTS.forEach(([k])=>{ if(trBalance(k)<0) alerts.push("🔴 "+trAcc(k)+" "+L("بالسالب","en négatif")+" : "+fmt(trBalance(k))+" "+da); });
+  if(unlinkedPaid.length) alerts.push("🧾 "+unlinkedPaid.length+" "+L("فاتورة معلّمة مدفوعة بلا حركة خزينة مرتبطة — ما تحسبتش في الرصيد حتى المحاسب يسجل القبض/الدفع الحقيقي، باش ما تتضاعفش مع التمويلات","facture(s) marquée(s) payée(s) sans mouvement de trésorerie — non comptées dans le solde jusqu'à saisie réelle, pour éviter tout doublon")+" : "+unlinkedPaid.map(f=>esc(f.number)).join("، "));
+  if(pending.length) alerts.push("⏳ "+pending.length+" "+L("حركة تستنى المصادقة — ما تدخلش في الرصيد","mouvement(s) en attente d'approbation — hors solde"));
+  if(missing.length) alerts.push("📎 "+missing.length+" "+L("حركة بلا وصل وبلا مرجع","mouvement(s) sans justificatif ni référence"));
+  if(uncleared.length) alerts.push("🔍 "+uncleared.length+" "+L("حركة مازال ما تطابقتش مع الجرد/كشف البنك","mouvement(s) non rapproché(s)"));
+  let run=0; const runMap={}; led.filter(trApproved).forEach(x=>{ run+=x.dir==="in"?x.amount:-x.amount; runMap[x.src+x.id]=run; });
+  const rows=[...list].reverse().map(x=>{ const inv=x.invoice_id?byId(DB.invoices,x.invoice_id):null;
+    return `<tr><td>${esc(x.date)}</td><td>${x.dir==="in"?"⬇️":"⬆️"} <b>${esc(x.label)}</b>${x.notes&&x.notes!==x.label?`<br><span class="mut">${esc(x.notes)}</span>`:""}<br><span class="mut">${esc(x.category)} · ${esc(trProject(x.intervention_id))}</span></td>
+    <td>${trAcc(x.account)}<br><span class="mut">${trMeth(x.method)}</span></td><td>${esc(x.party||"—")}<br><span class="mut">${esc(x.ref||"")}${inv?" · 🧾 "+esc(inv.number):""}</span></td>
+    <td style="color:#087f3d">${x.dir==="in"?fmt(x.amount):""}</td><td style="color:#c22">${x.dir==="out"?fmt(x.amount):""}</td>
+    <td><b>${trApproved(x)?fmt(runMap[x.src+x.id]):"—"}</b></td>
+    <td>${trApproved(x)?`<span class="pill ok">✅ ${L("مصادق","Approuvé")}</span>`:`<span class="pill warn">⏳ ${L("يستنى","En attente")}</span>`}<br><span class="mut">${esc(x.by||"")}${x.approved_by?" ✓ "+esc(x.approved_by):""}</span></td>
+    <td style="white-space:nowrap">${x.attachment?`<a class="btn sm ghost" href="${x.attachment}" download="${esc(x.attachment_name||"justificatif")}">📎</a> `:""}<button class="btn sm ${x.cleared?"ok":"ghost"}" title="${L("مطابقة مع الجرد/الكشف","Rapprochement")}" onclick="trToggleCleared('${x.src}',${x.id})">${x.cleared?"✔":"○"}</button>
+    ${trApproved(x)?"":`<button class="btn sm ok" onclick="trApprove('${x.src}',${x.id})">✅</button>`}<button class="btn sm danger" onclick="trDelete('${x.src}',${x.id})">🗑</button></td></tr>`; }).join("");
+  const cats=[...new Set([...TR_CATS_IN,...Object.keys(EXP_CATS_FR),...led.map(x=>x.category).filter(Boolean)])];
+  const invOpts=(DB.invoices||[]).map(f=>{ const dir=f.kind==="expense"?"out":"in", rest=(+f.total_ttc||0)-trInvoiceSettled(f.id,dir);
+    return `<option value="${f.id}">${f.kind==="expense"?"📤":"📥"} ${esc(f.number)} — ${esc(invParty(f))} — ${L("الباقي","Reste")} ${fmt(rest)} ${da}</option>`; }).join("");
+  const ivOpts=DB.interventions.map(i=>`<option value="${i.id}">${esc(i.ref)} — ${esc(i.title)}</option>`).join("");
+  const closings=[...(DB.cash_closings||[])].reverse().map(c=>`<tr><td>${esc(c.date)}</td><td>${trAcc(c.account)}</td><td>${c.period==="month"?L("شهري","Mensuel"):L("يومي","Journalier")}</td><td>${fmt(c.book)}</td><td>${fmt(c.counted)}</td><td><b style="${c.variance?"color:#d33":"color:#087f3d"}">${fmt(c.variance)}</b></td><td>${esc(c.by||"")}<br><span class="mut">${esc(c.notes||"")}</span></td></tr>`).join("");
+  const audit=[...(DB.cash_audit||[])].slice(-40).reverse().map(a=>`<tr><td>${esc((a.at||"").slice(0,16).replace("T"," "))}</td><td><b>${esc(a.action)}</b></td><td>${esc(a.detail)}</td></tr>`).join("");
+  return `<div class="card" id="treasury-card"><h2>🏦 ${L("الخزينة والصندوق — خط واحد","Trésorerie et caisse — une seule ligne")}</h2>
+  <div style="text-align:center"><div style="font-size:13px;opacity:.8">${L("رصيد الخزينة الكلي المصادق عليه","Solde total approuvé")}</div>
+  <div style="font-size:32px;font-weight:800;${t.bal<0?"color:#d33":""}">${fmt(t.bal)} ${da}</div>
+  <div style="font-size:15px"><b>${L("المعادلة","Équation")} :</b> ${L("كل الدخول المصادق","Entrées approuvées")} <b>${fmt(t.fin)}</b> − ${L("كل الخروج والمصاريف المصادقة","Sorties et dépenses approuvées")} <b>${fmt(t.exp)}</b> = <b>${fmt(t.bal)} ${da}</b></div>
+  <div class="mut" style="font-size:13px">${L("التمويلات القديمة هي الدخول، والمصاريف المسجلة كامل منقوصة فعلاً. قبض فاتورة زبون يزيد، دفع مورد ينقص، والتحويل بين الحسابات ما يبدلش المجموع. الفاتورة المعلّمة مدفوعة بلا حركة ما تتحسبش وحدها باش ما تتضاعفش.","Les anciens financements sont les entrées et toutes les dépenses enregistrées sont réellement déduites. Un encaissement client ajoute, un paiement fournisseur retire, un transfert ne change pas le total. Une facture marquée payée sans mouvement n'est jamais comptée deux fois.")}</div></div>
+  <div class="grid" style="margin-top:10px">${accTiles}
+    <div class="stat"><span>📥 ${L("فواتير زبائن مازال ما تقبضتش","Factures clients ouvertes")} (${openClient.length})</span><b>${fmt(openClient.reduce((a,f)=>a+Math.max(0,(+f.total_ttc||0)-trInvoiceSettled(f.id,"in")),0))} ${da}</b></div>
+    <div class="stat"><span>📤 ${L("فواتير موردين مازال ما تخلصتش","Factures fournisseurs ouvertes")} (${openSup.length})</span><b>${fmt(openSup.reduce((a,f)=>a+Math.max(0,(+f.total_ttc||0)-trInvoiceSettled(f.id,"out")),0))} ${da}</b></div>
   </div>
-  <div style="font-size:13px;opacity:.8;margin:6px 0">💡 ${L("كل مصروف يتسجل في المنصة يتنقص أوتوماتيكياً من رصيد الصندوق، وحذف المصروف يرجّع المبلغ للصندوق.","Chaque dépense enregistrée est déduite automatiquement du solde de la caisse ; sa suppression restitue le montant.")}</div>
-  <form onsubmit="addFund(event)"><div class="row">
+  ${alerts.length?`<div class="card" style="background:rgba(255,180,0,.10)"><b>⚠️ ${L("تنبيهات المحاسب","Alertes du comptable")}</b><ul>${alerts.map(a=>`<li>${a}</li>`).join("")}</ul></div>`:`<div class="empty">✅ ${L("ما كاين حتى تنبيه خزينة.","Aucune alerte de trésorerie.")}</div>`}
+
+  <h3>➕ ${L("تسجيل حركة خزينة","Enregistrer un mouvement")}</h3>
+  <form onsubmit="addTreasury(event)"><div class="row">
+    <div><label>${L("الاتجاه","Sens")}</label><select name="dir"><option value="in">⬇️ ${L("دخول / قبض / تمويل","Entrée / encaissement")}</option><option value="out">⬆️ ${L("خروج / دفع / مصروف","Sortie / paiement")}</option><option value="transfer">🔁 ${L("تحويل بين الحسابات","Transfert entre comptes")}</option></select></div>
     <div><label>${L("التاريخ","Date")}</label><input name="date" type="date" value="${today()}"></div>
-    <div><label>${L("المبلغ (دج)","Montant (DA)")} *</label><input name="amount" type="number" step="0.01" min="0" required></div>
-    <div class="grow"><label>${L("ملاحظة","Note")}</label><input name="notes" placeholder="${L("مثال: تمويل بداية الشهر...","Ex. : financement de début de mois...")}"></div>
-  </div><button class="btn ok" style="margin-top:8px">+ ${L("تمويل الصندوق","Financer la caisse")}</button></form>
-  ${(DB.fund||[]).length? `<h3 style="margin-top:14px">📋 ${L("سجل التمويلات","Historique des financements")} (${DB.fund.length})</h3><table><tr><th>${L("التاريخ","Date")}</th><th>${L("المبلغ (دج)","Montant (DA)")}</th><th>${L("ملاحظة","Note")}</th><th></th></tr>${rows}</table>` : `<div class="empty">${L("لا تمويلات مسجلة بعد — موّل الصندوق أول مرة باش يبدا الرصيد.","Aucun financement enregistré pour le moment.")}</div>`}
+    <div><label>${L("الحساب","Compte")}</label><select name="account">${TR_ACCOUNTS.map(([k])=>`<option value="${k}">${trAcc(k)}</option>`).join("")}</select></div>
+    <div><label>${L("حساب الوصول (للتحويل)","Destination (transfert)")}</label><select name="to_account">${TR_ACCOUNTS.map(([k])=>`<option value="${k}" ${k==="banque"?"selected":""}>${trAcc(k)}</option>`).join("")}</select></div>
+    <div><label>${L("المبلغ (دج)","Montant (DA)")} *</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
+    <div class="grow"><label>${L("البيان","Libellé")}</label><input name="label" placeholder="${L("مثال: تمويل المدير، قبض سونلغاز، وقود فرقة درارية","Ex. : financement, encaissement Sonelgaz, carburant")}"></div>
+  </div><div class="row">
+    <div><label>${L("التصنيف","Catégorie")}</label><select name="category">${cats.map(c=>`<option>${esc(c)}</option>`).join("")}</select></div>
+    <div class="grow"><label>${L("الفاتورة المرتبطة (قبض/دفع، يقبل الدفع الجزئي)","Facture liée (paiement partiel accepté)")}</label><select name="invoice_id"><option value="">— ${L("بلا فاتورة","Sans facture")} —</option>${invOpts}</select></div>
+    <div class="grow"><label>${L("المشروع / مركز التكلفة","Projet / centre de coût")}</label><select name="intervention_id"><option value="">${L("عام / الإدارة","Général / administration")}</option>${ivOpts}</select></div>
+  </div><div class="row">
+    <div class="grow"><label>${L("الطرف","Tiers")}</label><input name="party"></div>
+    <div><label>${L("المرجع / رقم الوصل أو الشيك","Référence / reçu / chèque")}</label><input name="ref"></div>
+    <div><label>${L("طريقة الدفع","Mode")}</label><select name="method">${TR_METHODS.map(([k])=>`<option value="${k}">${trMeth(k)}</option>`).join("")}</select></div>
+    <div><label>${L("الحالة","Statut")}</label><select name="status"><option value="approved">✅ ${L("مصادق — يدخل في الرصيد","Approuvé")}</option><option value="pending">⏳ ${L("يستنى المصادقة","En attente")}</option></select></div>
+    <div><label>${L("سجّلها","Saisi par")}</label><input name="recorded_by"></div>
+    <div><label>${L("صادق عليها","Approuvé par")}</label><input name="approved_by"></div>
+    <div><label>${L("الوصل / المرفق","Justificatif")}</label><input name="attachment" type="file" accept="image/*,.pdf"></div>
+  </div><div style="margin-top:8px"><label>${L("ملاحظات","Notes")}</label><textarea name="notes" rows="2" style="width:100%"></textarea></div>
+  <button class="btn ok" style="margin-top:8px">+ ${L("حفظ الحركة","Enregistrer")}</button></form>
+
+  <h3 style="margin-top:18px">📒 ${L("دفتر الخزينة — كشف حركة برصيد جارٍ","Livre de trésorerie — solde courant")} (${list.length}/${led.length})</h3>
+  <div class="row">
+    <div class="grow"><label>${L("بحث","Recherche")}</label><input value="${esc(TRF.q)}" oninput="TRF.q=this.value" onchange="render()"></div>
+    <div><label>${L("الحساب","Compte")}</label><select onchange="TRF.account=this.value;render()"><option value="">${L("الكل","Tous")}</option>${TR_ACCOUNTS.map(([k])=>`<option value="${k}" ${TRF.account===k?"selected":""}>${trAcc(k)}</option>`).join("")}</select></div>
+    <div><label>${L("الاتجاه","Sens")}</label><select onchange="TRF.dir=this.value;render()"><option value="">${L("الكل","Tous")}</option><option value="in" ${TRF.dir==="in"?"selected":""}>${L("دخول","Entrées")}</option><option value="out" ${TRF.dir==="out"?"selected":""}>${L("خروج","Sorties")}</option></select></div>
+    <div><label>${L("التصنيف","Catégorie")}</label><select onchange="TRF.cat=this.value;render()"><option value="">${L("الكل","Toutes")}</option>${cats.map(c=>`<option ${TRF.cat===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+    <div><label>${L("من","Du")}</label><input type="date" value="${TRF.from}" onchange="TRF.from=this.value;render()"></div>
+    <div><label>${L("إلى","Au")}</label><input type="date" value="${TRF.to}" onchange="TRF.to=this.value;render()"></div>
+    <div><label>${L("الحالة","Statut")}</label><select onchange="TRF.status=this.value;render()"><option value="">${L("الكل","Tous")}</option><option value="approved" ${TRF.status==="approved"?"selected":""}>✅</option><option value="pending" ${TRF.status==="pending"?"selected":""}>⏳</option></select></div>
+  </div>
+  <div class="row" style="margin:8px 0"><button class="btn sm blue" onclick="trExportCSV()">⬇️ CSV / Excel</button>
+  <button class="btn sm ghost" onclick="window.print()">🖨️ ${L("طباعة","Imprimer")}</button>
+  <button class="btn sm ghost" onclick="TRF={q:'',account:'',dir:'',cat:'',from:'',to:'',status:''};render()">↺ ${L("نحي الفلاتر","Effacer les filtres")}</button>
+  <span class="mut">${L("○/✔ = مطابقة الحركة مع الجرد أو كشف البنك","○/✔ = rapprochement avec le comptage ou le relevé")}</span></div>
+  <div style="overflow:auto">${list.length?`<table><tr><th>${L("التاريخ","Date")}</th><th>${L("الحركة","Mouvement")}</th><th>${L("الحساب","Compte")}</th><th>${L("الطرف / المرجع","Tiers / réf.")}</th><th>${L("دخول","Entrée")}</th><th>${L("خروج","Sortie")}</th><th>${L("الرصيد الجاري","Solde courant")}</th><th>${L("الحالة","Statut")}</th><th></th></tr>${rows}</table>`:`<div class="empty">${L("لا حركة توافق الفلاتر.","Aucun mouvement.")}</div>`}</div>
+
+  <h3 style="margin-top:18px">🔐 ${L("الإقفال والجرد والمطابقة","Clôture, comptage et rapprochement")}</h3>
+  <form onsubmit="addCashClosing(event)"><div class="row">
+    <div><label>${L("الحساب","Compte")}</label><select name="account">${TR_ACCOUNTS.map(([k])=>`<option value="${k}">${trAcc(k)}</option>`).join("")}</select></div>
+    <div><label>${L("التاريخ","Date")}</label><input name="date" type="date" value="${today()}"></div>
+    <div><label>${L("النوع","Type")}</label><select name="period"><option value="day">${L("جرد يومي","Journalier")}</option><option value="month">${L("إقفال شهري","Mensuel")}</option></select></div>
+    <div><label>${L("المبلغ المجرود فعلاً / كشف البنك (دج)","Compté / relevé (DA)")} *</label><input name="counted" type="number" step="0.01" required></div>
+    <div><label>${L("دار الجرد","Compté par")}</label><input name="by"></div>
+    <div class="grow"><label>${L("ملاحظة / تفسير الفارق","Note / explication de l'écart")}</label><input name="notes"></div>
+  </div><button class="btn blue" style="margin-top:8px">🔐 ${L("سجل الإقفال واحسب الفارق","Clôturer et calculer l'écart")}</button></form>
+  ${(DB.cash_closings||[]).length?`<div style="overflow:auto"><table><tr><th>${L("التاريخ","Date")}</th><th>${L("الحساب","Compte")}</th><th>${L("النوع","Type")}</th><th>${L("رصيد الدفتر","Livre")}</th><th>${L("المجرود","Compté")}</th><th>${L("الفارق","Écart")}</th><th>${L("من / ملاحظة","Par / note")}</th></tr>${closings}</table></div>`:`<div class="empty">${L("ما تسجل حتى جرد بعد — أول خطوة للمحاسب: اجرد النقد وقارن كشف البنك.","Aucun comptage enregistré.")}</div>`}
+
+  <h3 style="margin-top:18px">📊 ${L("تقارير الخزينة","Rapports de trésorerie")}</h3>
+  ${trGroupTable("🏷️ "+L("حسب التصنيف","Par catégorie"),x=>x.category)}
+  ${trGroupTable("🧑‍🔧 "+L("حسب المشروع / مركز التكلفة","Par projet / centre de coût"),x=>trProject(x.intervention_id))}
+  ${trGroupTable("📅 "+L("حسب الشهر — تدفق نقدي","Par mois — flux de trésorerie"),x=>(x.date||"").slice(0,7))}
+  ${trGroupTable("👤 "+L("حسب الطرف","Par tiers"),x=>x.party||L("بلا طرف","Sans tiers"))}
+  <details><summary><b>🕵️ ${L("سجل التدقيق — آخر 40 عملية","Piste d'audit — 40 dernières opérations")}</b></summary>
+  ${audit?`<table><tr><th>${L("الوقت","Heure")}</th><th>${L("العملية","Action")}</th><th>${L("التفاصيل","Détails")}</th></tr>${audit}</table>`:`<div class="empty">—</div>`}</details>
+  <div class="mut" style="font-size:13px;margin-top:10px">⚠️ ${L("بيانات هذه المنصة محفوظة في متصفح الجهاز. المحاسب يصدّر CSV ونسخة البيانات بانتظام، وما يمسحش بيانات المتصفح قبل النسخ الاحتياطي.","Données conservées dans le navigateur de l'appareil : exporter régulièrement CSV et sauvegarde.")}</div>
   </div>`; }
+
 function vExpenses(){
   const all = DB.expenses||[];
   const months = [...new Set(all.map(x=>(x.date||"").slice(0,7)).filter(Boolean))].sort().reverse();
@@ -1984,7 +2157,8 @@ function printDoc(html){
   .ptool{display:flex; align-items:center; gap:14px; background:#0a2540; color:#fff; padding:10px 14px; border-radius:10px; margin-bottom:16px; font-family:'Segoe UI',Tahoma,Arial}
   .ptool button{background:#f5a623; color:#16283c; border:none; font-weight:800; font-size:15px; padding:9px 18px; border-radius:8px; cursor:pointer}
   @media print{ .ptool{display:none!important} body{padding:0} }</style></head>
-  <body><div class="ptool"><button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>معاينة الوثيقة — راجعها أولًا، ثم اطبعها أو احفظها PDF من الزر</span></div>${html}</body></html>`);
+  <body><div class="ptool"><button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>معاينة الوثيقة — راجعها أولًا، ثم اطبعها أو احفظها PDF من الزر</span></div>${html}<!-- GasElac v74 treasury 20261210 -->
+</body></html>`);
   w.document.close();
 }
 function attachementRows(iv){
