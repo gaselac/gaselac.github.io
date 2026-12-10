@@ -137,15 +137,216 @@ input:focus,select:focus,textarea:focus{outline:none; border-color:var(--cyan); 
 </style>
 </head>
 <body>
+<script>
+"use strict";
+/* ===== Gaz Elec v76 — automatic migration gaselac.github.io -> gaz-elec.github.io =====
+   No server, no upload, no manual export. Data moves browser-to-browser on
+   the SAME device via postMessage with exact origins and a nonce.
+   Rules that must never break:
+   - Only on the new host, only when no local gaselac_db_v1 exists at all.
+   - Existing local data is NEVER overwritten or deleted.
+   - While migration is pending saveDB() is a no-op, so the seed database
+     built in memory can never be persisted over the chance to migrate.
+   - Modern browsers partition localStorage in cross-site iframes, so an
+     "empty" answer from the hidden iframe is not trusted as proof of no
+     data: the user gets a one-tap top-level popup transfer instead. Only a
+     top-level "empty" (or a successful transfer) closes the migration. */
+(function (root) {
+  var NEW_HOST = "gaz-elec.github.io";
+  var OLD_ORIGIN = "https://gaselac.github.io";
+  var BRIDGE_URL = OLD_ORIGIN + "/ziama-group/bridge.html";
+  var DB_KEY = "gaselac_db_v1";
+  var FLAG_KEY = "gaz_elec_migration_v76";
+  var ALLOWED_KEYS = ["gaselac_db_v1", "gaselac_lang", "gaselac_lock"];
+  var TIMEOUT_MS = 10000;
+
+  function isPlainObject(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+
+  function validateDBString(s) {
+    if (typeof s !== "string" || !s.length || s.length > 30000000) return null;
+    var d;
+    try { d = JSON.parse(s); } catch (e) { return null; }
+    if (!isPlainObject(d)) return null;
+    if (!isPlainObject(d.company)) return null;
+    if (!Array.isArray(d.interventions)) return null;
+    if (!Array.isArray(d.clients)) return null;
+    if (!Array.isArray(d.contracts)) return null;
+    return d;
+  }
+
+  function shouldMigrate(host, storage) {
+    if (host !== NEW_HOST) return false;
+    try {
+      if (storage.getItem(DB_KEY) !== null) return false;   // any local DB wins, untouched
+      var flag = storage.getItem(FLAG_KEY) || "";
+      if (flag.indexOf("done") === 0 || flag.indexOf("empty") === 0) return false;
+    } catch (e) { return false; }
+    return true;
+  }
+
+  /* Returns "data" | "empty-iframe" | "empty" | null (reject). */
+  function classifyMessage(event, nonce) {
+    if (!event || event.origin !== OLD_ORIGIN) return null;
+    var d = event.data;
+    if (!isPlainObject(d)) return null;
+    if (d.type !== "gaz-elec-migration-response" || d.version !== 76) return null;
+    if (d.nonce !== nonce) return null;
+    if (d.status === "empty") return d.topLevel ? "empty" : "empty-iframe";
+    if (d.status !== "data" || !isPlainObject(d.keys)) return null;
+    if (!validateDBString(d.keys[DB_KEY])) return null;
+    return "data";
+  }
+
+  /* Writes only allowed keys, only when no local DB exists.
+     Returns true on success, false without touching existing data. */
+  function applyMigration(storage, keys) {
+    if (!isPlainObject(keys)) return false;
+    if (storage.getItem(DB_KEY) !== null) return false;     // never overwrite
+    if (!validateDBString(keys[DB_KEY])) return false;
+    try {
+      storage.setItem(DB_KEY, keys[DB_KEY]);                // DB first: quota fails here, cleanly
+    } catch (e) { return false; }
+    ALLOWED_KEYS.forEach(function (k) {
+      if (k === DB_KEY) return;
+      var v = keys[k];
+      if (typeof v !== "string" || storage.getItem(k) !== null) return;
+      if (k === "gaselac_lang" && ["both", "ar", "fr"].indexOf(v) < 0) return;
+      if (k === "gaselac_lock" && (!v.length || v.length > 128)) return;
+      try { storage.setItem(k, v); } catch (e) {}
+    });
+    try { storage.setItem(FLAG_KEY, "done:" + new Date().toISOString()); } catch (e) {}
+    return true;
+  }
+
+  root.GazElecMigration = {
+    NEW_HOST: NEW_HOST, OLD_ORIGIN: OLD_ORIGIN, BRIDGE_URL: BRIDGE_URL,
+    DB_KEY: DB_KEY, FLAG_KEY: FLAG_KEY,
+    validateDBString: validateDBString, shouldMigrate: shouldMigrate,
+    classifyMessage: classifyMessage, applyMigration: applyMigration
+  };
+
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (!shouldMigrate(window.location.hostname, window.localStorage)) return;
+
+  window.__GE_MIGRATION_PENDING = true;                     // saveDB() no-op until settled
+  var nonce = "";
+  try {
+    var buf = new Uint8Array(24); window.crypto.getRandomValues(buf);
+    nonce = Array.prototype.map.call(buf, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  } catch (e) { nonce = String(Date.now()) + "-" + String(Math.random()).slice(2) + String(Math.random()).slice(2); }
+
+  var settled = false, iframe = null, overlay = null, banner = null, timer = null, pinger = null, popup = null;
+
+  function el(html, css) {
+    var d = document.createElement("div");
+    d.setAttribute("style", css); d.innerHTML = html; document.body.appendChild(d); return d;
+  }
+  function showOverlay() {
+    overlay = el(
+      '<div style="background:#fff;color:#16283c;border-radius:20px;padding:30px;width:min(92vw,400px);text-align:center;box-shadow:0 24px 60px -18px rgba(0,0,0,.45)">' +
+      '<div style="font-size:38px">🔄</div><h2 style="margin:10px 0 6px">Gaz Elec</h2>' +
+      '<p style="line-height:1.9">ننقل بياناتك أوتوماتيك من العنوان القديم…<br>استنى ثواني، ما تسكرش الصفحة.</p></div>',
+      "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#052a33,#0a4a5a 60%,#0e7c99)");
+  }
+  function removeOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
+  function showBanner(text, withTransferButton) {
+    if (banner) banner.remove();
+    banner = el(
+      '<span style="flex:1;line-height:1.7">' + text + "</span>" +
+      (withTransferButton
+        ? '<button id="geMigBtn" style="background:#f5a623;color:#0a2540;border:none;padding:10px 18px;border-radius:10px;font-weight:800;cursor:pointer;white-space:nowrap">انقل بياناتي دروك</button>'
+        : "") +
+      '<button id="geMigX" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">✕</button>',
+      "position:fixed;top:0;left:0;right:0;z-index:10001;display:flex;gap:12px;align-items:center;padding:12px 16px;background:#0a2540;color:#fff;font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.35)");
+    document.getElementById("geMigX").addEventListener("click", function () { banner.remove(); banner = null; });
+    var b = document.getElementById("geMigBtn");
+    if (b) b.addEventListener("click", openPopup);
+  }
+  function cleanupTransport() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (pinger) { clearInterval(pinger); pinger = null; }
+    if (iframe) { iframe.remove(); iframe = null; }
+  }
+  function request(win) {
+    try { win.postMessage({ type: "gaz-elec-migration-request", version: 76, nonce: nonce }, OLD_ORIGIN); } catch (e) {}
+  }
+  function openPopup() {
+    /* Top-level old-origin window: reads the real first-party localStorage
+       even when the browser partitions the hidden iframe. One tap, no export. */
+    window.__GE_MIGRATION_PENDING = true;
+    popup = window.open(BRIDGE_URL, "gazElecMigration", "width=460,height=380");
+    if (!popup) {
+      window.__GE_MIGRATION_PENDING = false;
+      showBanner("⚠️ المتصفح حبس النافذة. اسمح بالنوافذ المنبثقة لهذا الموقع وعاود، ولا ادخل للعنوان القديم gaselac.github.io — بياناتك مازالت تما كاملة.", true);
+      return;
+    }
+    if (pinger) clearInterval(pinger);
+    pinger = setInterval(function () {
+      if (settled || !popup || popup.closed) { clearInterval(pinger); pinger = null; return; }
+      request(popup);
+    }, 500);
+  }
+  function continueWithoutData(message, offerTransfer) {
+    cleanupTransport(); removeOverlay();
+    window.__GE_MIGRATION_PENDING = false;
+    /* Deliberately no saveDB() here after a timeout/partitioned-empty:
+       persisting the in-memory seed would block a later migration. */
+    showBanner(message, offerTransfer);
+  }
+
+  window.addEventListener("message", function (event) {
+    if (settled) return;
+    var kind = classifyMessage(event, nonce);
+    if (!kind) return;                                       // wrong origin/nonce/shape: ignored
+    if (kind === "data") {
+      if (applyMigration(window.localStorage, event.data.keys)) {
+        settled = true; cleanupTransport();
+        window.__GE_MIGRATION_PENDING = false;
+        if (overlay) overlay.querySelector("p").textContent = "✅ وصلت بياناتك كاملة. نعاود نفتح المنصة…";
+        setTimeout(function () { window.location.reload(); }, 600);
+      } else {
+        continueWithoutData("⚠️ وصلت البيانات بصح ما قدرناش نحفظوها في هذا المتصفح (يمكن التخزين عامر). بياناتك مازالت كاملة في العنوان القديم gaselac.github.io — ما تدخلش بيانات جديدة هنا قبل ما يتحل المشكل.", true);
+      }
+      return;
+    }
+    if (kind === "empty") {                                  // top-level proof: truly no data here
+      settled = true; cleanupTransport(); removeOverlay();
+      window.__GE_MIGRATION_PENDING = false;
+      try { window.localStorage.setItem(FLAG_KEY, "empty:" + new Date().toISOString()); } catch (e) {}
+      if (typeof window.saveDB === "function") { try { window.saveDB(); } catch (e) {} }
+      showBanner("ℹ️ هذا الجهاز ما فيه حتى بيانات Gaz Elec قديمة، المنصة بدات جديدة هنا. البيانات تنتقل غير في نفس المتصفح اللي كانت فيه.", false);
+      return;
+    }
+    /* empty-iframe: probably storage partitioning, not proof. */
+    continueWithoutData("🔄 بياناتك القديمة ما وصلتش وحدها لأن المتصفح يعزل العناوين. اضغط «انقل بياناتي دروك» — ضغطة وحدة وكلش ينتقل، بلا تصدير وبلا ملفات. ما تدخلش بيانات جديدة قبل النقل.", true);
+  });
+
+  showOverlay();
+  iframe = document.createElement("iframe");
+  iframe.src = BRIDGE_URL;
+  iframe.setAttribute("style", "display:none;width:0;height:0;border:0");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.addEventListener("load", function () { if (iframe && iframe.contentWindow) request(iframe.contentWindow); });
+  document.body.appendChild(iframe);
+  pinger = setInterval(function () {
+    if (iframe && iframe.contentWindow) request(iframe.contentWindow);
+  }, 1000);
+  timer = setTimeout(function () {
+    if (settled) return;
+    continueWithoutData("🔄 ما جاوبش العنوان القديم في الوقت. المنصة خدامة، بصح ما تدخلش بيانات جديدة قبل النقل — اضغط «انقل بياناتي دروك» وكلش ينتقل بضغطة وحدة.", true);
+  }, TIMEOUT_MS);
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
 <header>
   <img src="logo-256.png" alt="Gaz Elec">
   <div class="brand">
-    <h1>Gas<span>Elac</span></h1>
+    <h1>Gaz <span>Elec</span></h1>
     <p data-i18n="brand_sub">منصة تسيير تدخلات الصيانة والتركيب — غاز وكهرباء للمؤسسات</p>
   </div>
   <div class="spacer"></div>
   <button class="hdr-btn" id="btnInstall" data-i18n="hdr_install">📥 تنزيل التطبيق</button>
-  <a class="hdr-btn" href="https://gaselac.github.io/" style="text-decoration:none;display:inline-block" data-i18n="hdr_companies">🏢 الشركات</a>
+  <a class="hdr-btn" href="../" style="text-decoration:none;display:inline-block" data-i18n="hdr_companies">🏢 الشركات</a>
   <button class="hdr-btn" onclick="lockNow()" data-i18n="hdr_logout">🚪 تسجيل الخروج</button>
   <button class="hdr-btn" onclick="exportDB()" data-i18n="hdr_export">⬇ تصدير البيانات</button>
   <button class="hdr-btn" onclick="document.getElementById('importFile').click()" data-i18n="hdr_import">⬆ استيراد</button>
@@ -499,7 +700,7 @@ function mergeEmployeeFile(){
   DB.seq.emp = (DB.seq.emp || 500) + 1;
   DB.employees.push({ id: DB.seq.emp, name: "بوجعودي محمد", poste: "", team_id: "", phone: "", whatsapp: "", email: "",
     nin: "209730917000380104", insurance_no: "", insurance_status: "active", hire_date: "", photo: BOUDJOUDI_PHOTO,
-    doc: { name: "ملف الموظف — بوجعودي محمد.pdf", data: "https://gaselac.github.io/docs/employee-boudjoudi-mohamed.pdf" },
+    doc: { name: "ملف الموظف — بوجعودي محمد.pdf", data: "../docs/employee-boudjoudi-mohamed.pdf" },
     notes: "الميلاد: 1972 (مفترض) — شلالة العذاورة، ولاية المدية · العنوان: حي الجيلالي رقم 91، بن طلحة، براقي · متزوج (2007/07/21 براقي) — 4 أبناء · الوثائق في الـ PDF: بطاقة إقامة + شهادة عائلية + البطاقة العائلية للحالة المدنية + شهادة ميلاد + بطاقة الهوية الوطنية" });
   saveDB();
 }
@@ -572,7 +773,7 @@ function deductStock(iv){
   iv.stock_done = true;
 }
 function manualDeduct(ivid){ const iv = byId(DB.interventions, ivid); deductStock(iv); saveDB(); render(); }
-function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+function saveDB(){ if(window.__GE_MIGRATION_PENDING) return; localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
 function uid(kind){ return DB.seq[kind]++; }
 function fmt(n){ return (Math.round((+n||0)*100)/100).toLocaleString("fr-DZ"); }
 function fmtQ(n){ const v = Math.round((+n||0)*1000)/1000; return v.toLocaleString("fr-DZ", {maximumFractionDigits: 3}); }
@@ -2158,7 +2359,7 @@ function printDoc(html){
   .ptool{display:flex; align-items:center; gap:14px; background:#0a2540; color:#fff; padding:10px 14px; border-radius:10px; margin-bottom:16px; font-family:'Segoe UI',Tahoma,Arial}
   .ptool button{background:#f5a623; color:#16283c; border:none; font-weight:800; font-size:15px; padding:9px 18px; border-radius:8px; cursor:pointer}
   @media print{ .ptool{display:none!important} body{padding:0} }</style></head>
-  <body><div class="ptool"><button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>معاينة الوثيقة — راجعها أولًا، ثم اطبعها أو احفظها PDF من الزر</span></div>${html}<!-- Gaz Elec v75 rename 20261210 -->
+  <body><div class="ptool"><button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>معاينة الوثيقة — راجعها أولًا، ثم اطبعها أو احفظها PDF من الزر</span></div>${html}<!-- Gaz Elec v76 migration 20261210 -->
 </body></html>`);
   w.document.close();
 }

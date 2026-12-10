@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<title>Gaz Elec — نقل البيانات</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#0a2540;color:#fff;text-align:center;padding:20px}
+  .box{max-width:420px}.box p{opacity:.88;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Gaz Elec</h1>
+  <p id="msg">ننقل بياناتك للعنوان الجديد أوتوماتيك… ما تسكرش هذي النافذة.</p>
+</div>
+<script>
+"use strict";
+/* Gaz Elec v76 — one-way migration bridge, OLD origin only.
+   Security contract:
+   - Answers ONLY a request whose event.origin is exactly the new origin.
+   - Sends ONLY to that exact targetOrigin (never "*"), only to the window
+     that asked, only the three known Gaz Elec keys, and echoes the caller's
+     nonce so the receiver can bind the reply to its own request.
+   - Renders no data, logs no data, writes nothing, deletes nothing:
+     the old copy stays intact on this device as a fallback.
+   - Works embedded (hidden iframe) and top-level (one-tap popup). It
+     reports which context it is in, because modern browsers partition
+     localStorage in cross-site iframes: an "empty" iframe answer does NOT
+     prove the device has no data, a top-level "empty" answer does. */
+(function () {
+  var NEW_ORIGIN = "https://gaz-elec.github.io";
+  var KEYS = ["gaselac_db_v1", "gaselac_lang", "gaselac_lock"];
+  var answered = false;
+
+  window.addEventListener("message", function (event) {
+    if (event.origin !== NEW_ORIGIN) return;                 // exact origin only
+    var d = event.data;
+    if (!d || d.type !== "gaz-elec-migration-request" || d.version !== 76) return;
+    if (typeof d.nonce !== "string" || d.nonce.length < 16 || d.nonce.length > 128) return;
+    if (!event.source || typeof event.source.postMessage !== "function") return;
+    if (answered) return;                                    // one answer per window
+    answered = true;
+
+    var keys = {};
+    try {
+      KEYS.forEach(function (k) {
+        var v = window.localStorage.getItem(k);
+        if (typeof v === "string") keys[k] = v;
+      });
+    } catch (e) { keys = {}; }
+
+    var hasDB = typeof keys.gaselac_db_v1 === "string" && keys.gaselac_db_v1.length > 0;
+    event.source.postMessage({
+      type: "gaz-elec-migration-response",
+      version: 76,
+      nonce: d.nonce,
+      status: hasDB ? "data" : "empty",
+      topLevel: window.top === window,
+      keys: hasDB ? keys : {}
+    }, NEW_ORIGIN);
+
+    var m = document.getElementById("msg");
+    if (m) m.textContent = hasDB
+      ? "تبعثت البيانات للعنوان الجديد. تقدر تسكر هذي النافذة."
+      : "ما لقينا حتى بيانات محفوظة في هذا العنوان على هذا الجهاز.";
+    if (window.top === window && window.opener) {
+      setTimeout(function () { try { window.close(); } catch (e) {} }, 1200);
+    }
+  });
+})();
+</script>
+</body>
+</html>
